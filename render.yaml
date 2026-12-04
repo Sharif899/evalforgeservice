@@ -1,0 +1,29 @@
+# Render free tier deploy for evalforgeservice.
+# One web service, free plan, runs the API and the in-process worker.
+# The database is a Render free Postgres: it expires after 90 days,
+# so for a durable free store set DATABASE_URL to a Supabase or Neon
+# free tier URL instead and delete the database below.
+services:
+  - type: web
+    name: evalforgeservice
+    env: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: evalforgeservice-db
+          property: connectionString
+      - key: JUDGE_DAILY_CAP
+        value: "400"
+      - key: WORKER_ENABLED
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+    # Secrets, set in the Render dashboard, never in this file:
+    # ADMIN_API_KEY, SERVICE_ENCRYPTION_KEY, GEMINI_API_KEY, GROQ_API_KEY
+
+databases:
+  - name: evalforgeservice-db
+    plan: free

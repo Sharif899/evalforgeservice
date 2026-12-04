@@ -1,0 +1,84 @@
+"""Blind human review routes.
+
+A reviewer needs an API key, so reviews cannot be spammed by
+strangers, but the review itself is blind: the next item carries the
+task and the answer only, never the model name and never a score.
+Submitting a grade records it and reports agreement with the judge;
+it never changes the stored result. Reading the reviews and their
+agreement stats is public.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from ..schemas import (
+    ReviewNextResponse,
+    ReviewStatsResponse,
+    ReviewSubmitRequest,
+    ReviewSubmitResponse,
+)
+from ..services import reviews as review_service
+from .deps import AppState, KeyIdentity, get_db, get_state, require_api_key
+
+router = APIRouter()
+
+
+@router.get(
+    "/runs/{run_id}/review/next", response_model=ReviewNextResponse
+)
+def next_review_item(
+    run_id: str,
+    reviewer: str = Query(..., min_length=1),
+    session: Session = Depends(get_db),
+    state: AppState = Depends(get_state),
+    key: KeyIdentity = Depends(require_api_key),
+):
+    item = review_service.next_blind_item(
+        session, state.database, state.settings, run_id, reviewer
+    )
+    if item is None:
+        raise HTTPException(
+            status_code=404,
+            detail="no ungraded results left for this reviewer",
+        )
+    return item
+
+
+@router.post("/runs/{run_id}/reviews", response_model=ReviewSubmitResponse)
+def submit_review(
+    run_id: str,
+    payload: ReviewSubmitRequest,
+    session: Session = Depends(get_db),
+    state: AppState = Depends(get_state),
+    key: KeyIdentity = Depends(require_api_key),
+):
+    return review_service.submit_review(
+        session, state.database, run_id, payload
+    )
+
+
+@router.get("/runs/{run_id}/reviews")
+def list_reviews(
+    run_id: str,
+    session: Session = Depends(get_db),
+    state: AppState = Depends(get_state),
+):
+    return {
+        "run_id": run_id,
+        "reviews": review_service.list_reviews(
+            session, state.database, run_id
+        ),
+    }
+
+
+@router.get(
+    "/runs/{run_id}/reviews/stats", response_model=ReviewStatsResponse
+)
+def review_stats(
+    run_id: str,
+    session: Session = Depends(get_db),
+    state: AppState = Depends(get_state),
+):
+    return review_service.review_stats(session, state.database, run_id)

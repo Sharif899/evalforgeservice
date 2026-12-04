@@ -1,0 +1,97 @@
+"""Configuration: every setting comes from the environment, with a
+free tier default. No secret is ever given a default value; a missing
+key means that feature is off until the operator sets it.
+
+Settings are read once at import time into a plain object, so tests
+can build a fresh Settings from a dict of overrides.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+def _float_env(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+def _bool_env(name: str, default: bool) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+@dataclass
+class Settings:
+    """All service settings, from the environment unless overridden."""
+
+    database_url: str = field(
+        default_factory=lambda: os.environ.get(
+            "DATABASE_URL", "sqlite:///./evalforgeservice.db"
+        )
+    )
+    tasks_dir: str = field(
+        default_factory=lambda: os.environ.get("EVALFORGE_TASKS_DIR", "")
+    )
+    admin_api_key: str = field(
+        default_factory=lambda: os.environ.get("ADMIN_API_KEY", "")
+    )
+    service_encryption_key: str = field(
+        default_factory=lambda: os.environ.get("SERVICE_ENCRYPTION_KEY", "")
+    )
+    gemini_api_key: str = field(
+        default_factory=lambda: os.environ.get("GEMINI_API_KEY", "")
+    )
+    groq_api_key: str = field(
+        default_factory=lambda: os.environ.get("GROQ_API_KEY", "")
+    )
+    judge_model: str = field(
+        default_factory=lambda: os.environ.get(
+            "JUDGE_MODEL", "gemini-3.5-flash-lite"
+        )
+    )
+    judge_fallback_model: str = field(
+        default_factory=lambda: os.environ.get(
+            "JUDGE_FALLBACK_MODEL", "openai/gpt-oss-120b"
+        )
+    )
+    judge_daily_cap: int = field(
+        default_factory=lambda: _int_env("JUDGE_DAILY_CAP", 400)
+    )
+    default_key_daily_task_cap: int = field(
+        default_factory=lambda: _int_env("DEFAULT_KEY_DAILY_TASK_CAP", 180)
+    )
+    max_tasks_per_run: int = field(
+        default_factory=lambda: _int_env("MAX_TASKS_PER_RUN", 180)
+    )
+    run_concurrency: int = field(
+        default_factory=lambda: _int_env("RUN_CONCURRENCY", 4)
+    )
+    worker_poll_seconds: float = field(
+        default_factory=lambda: _float_env("WORKER_POLL_SECONDS", 2.0)
+    )
+    worker_enabled: bool = field(
+        default_factory=lambda: _bool_env("WORKER_ENABLED", True)
+    )
+    worker_name: str = field(
+        default_factory=lambda: os.environ.get("WORKER_NAME", "inprocess")
+    )
+
+    def judge_enabled(self) -> bool:
+        """True when at least one judge key is available."""
+        return bool(self.gemini_api_key or self.groq_api_key)
+
+
+settings = Settings()

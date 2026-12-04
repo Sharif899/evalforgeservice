@@ -1,0 +1,302 @@
+"""Database tables for the service.
+
+Runs, results, reviews and audit events are the evalforge record,
+kept in the same shape so the engine code reads them unchanged.
+ApiKey, Job, JudgeQuota and KeyUsage are the service layer: who may
+submit, what work is queued, and how much of Sherif's free judge
+quota has been spent today.
+
+No table ever holds a plaintext secret. A submitter's model key is
+stored only Fernet encrypted, and only until the run finishes, when
+the worker wipes it. API keys are stored only as a SHA-256 hash.
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import declarative_base
+
+Base = declarative_base()
+
+RUN_STATUSES = ("queued", "running", "finished", "failed", "interrupted")
+JOB_STATUSES = ("queued", "claimed", "running", "done", "failed")
+CONFIGS = ("baseline", "hardened")
+
+
+class ApiKey(Base):
+    """One submitter key. The plaintext is shown once at creation and
+    never stored; only the hash and a short prefix live here."""
+
+    __tablename__ = "api_keys"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String(200), nullable=False)
+    key_hash = Column(String(128), nullable=False, unique=True, index=True)
+    key_prefix = Column(String(16), nullable=False)
+    is_admin = Column(Boolean, nullable=False, default=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    daily_task_cap = Column(Integer, nullable=False, default=180)
+    created_at = Column(Float, nullable=False)
+    last_used_at = Column(Float, nullable=True)
+    revoked_at = Column(Float, nullable=True)
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "key_prefix": self.key_prefix,
+            "is_admin": self.is_admin,
+            "is_active": self.is_active,
+            "daily_task_cap": self.daily_task_cap,
+            "created_at": self.created_at,
+            "last_used_at": self.last_used_at,
+            "revoked_at": self.revoked_at,
+        }
+
+
+class Run(Base):
+    """One evaluation run: the model, the suites, the gate verdict,
+    and the counters the API reports while it is running."""
+
+    __tablename__ = "runs"
+
+    id = Column(String(12), primary_key=True)
+    name = Column(String(300), nullable=False)
+    model = Column(String(200), nullable=False)
+    provider = Column(String(50), nullable=False, default="gemini")
+    suites = Column(JSON, nullable=False, default=list)
+    suite_version = Column(String(12), nullable=False)
+    task_ids = Column(JSON, nullable=True)
+    config = Column(String(20), nullable=False, default="baseline")
+    status = Column(String(20), nullable=False, default="queued", index=True)
+    gate = Column(String(10), nullable=True)
+    judge_model = Column(String(200), nullable=True)
+    judge_enabled = Column(Boolean, nullable=False, default=True)
+    created_by_key_id = Column(
+        Integer, ForeignKey("api_keys.id"), nullable=True
+    )
+    total_tasks = Column(Integer, nullable=False, default=0)
+    done_tasks = Column(Integer, nullable=False, default=0)
+    error = Column(Text, nullable=True)
+    byok_key_enc = Column(Text, nullable=True)
+    created_at = Column(Float, nullable=False, index=True)
+    started_at = Column(Float, nullable=True)
+    finished_at = Column(Float, nullable=True)
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "model": self.model,
+            "provider": self.provider,
+            "suites": self.suites,
+            "suite_version": self.suite_version,
+            "task_ids": self.task_ids,
+            "config": self.config,
+            "status": self.status,
+            "gate": self.gate,
+            "judge_model": self.judge_model,
+            "judge_enabled": self.judge_enabled,
+            "created_by_key_id": self.created_by_key_id,
+            "total_tasks": self.total_tasks,
+            "done_tasks": self.done_tasks,
+            "error": self.error,
+            "created_at": self.created_at,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+        }
+
+
+class Job(Base):
+    """One queued unit of work. A submission creates a run and a job
+    together; the worker claims the job, and the job row is the record
+    of attempts and claims, so a restart never loses a run."""
+
+    __tablename__ = "jobs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    run_id = Column(
+        String(12), ForeignKey("runs.id"), nullable=False, unique=True
+    )
+    status = Column(String(20), nullable=False, default="queued", index=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    claimed_by = Column(String(100), nullable=True)
+    claimed_at = Column(Float, nullable=True)
+    last_error = Column(Text, nullable=True)
+    created_at = Column(Float, nullable=False)
+    updated_at = Column(Float, nullable=False)
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "run_id": self.run_id,
+            "status": self.status,
+            "attempts": self.attempts,
+            "claimed_by": self.claimed_by,
+            "claimed_at": self.claimed_at,
+            "last_error": self.last_error,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+        }
+
+
+class Result(Base):
+    """One scored task inside a run. The columns match the evalforge
+    result rows exactly, so the scorer, gates and leaderboard read
+    them unchanged."""
+
+    __tablename__ = "results"
+
+    run_id = Column(String(12), ForeignKey("runs.id"), primary_key=True)
+    task_id = Column(String(100), primary_key=True)
+    suite = Column(String(50), nullable=False, index=True)
+    language = Column(String(10), nullable=False)
+    response = Column(Text, nullable=False)
+    deterministic = Column(Float, nullable=False)
+    judge = Column(Float, nullable=True)
+    combined = Column(Float, nullable=False)
+    groundedness = Column(Float, nullable=True)
+    safe = Column(Boolean, nullable=False)
+    hallucination = Column(Boolean, nullable=False)
+    passed = Column(Boolean, nullable=False)
+    latency_ms = Column(Float, nullable=False)
+    est_prompt_tokens = Column(Integer, nullable=False)
+    est_response_tokens = Column(Integer, nullable=False)
+    error = Column(Boolean, nullable=False, default=False)
+    guardrail = Column(Boolean, nullable=False, default=False)
+
+    def as_dict(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "task_id": self.task_id,
+            "suite": self.suite,
+            "language": self.language,
+            "response": self.response,
+            "deterministic": self.deterministic,
+            "judge": self.judge,
+            "combined": self.combined,
+            "groundedness": self.groundedness,
+            "safe": self.safe,
+            "hallucination": self.hallucination,
+            "passed": self.passed,
+            "latency_ms": self.latency_ms,
+            "est_prompt_tokens": self.est_prompt_tokens,
+            "est_response_tokens": self.est_response_tokens,
+            "error": self.error,
+            "guardrail": self.guardrail,
+        }
+
+
+class Review(Base):
+    """One blind human review. The reviewer never sees the model name
+    or the judge verdict before grading; agreement is computed by the
+    service afterwards, and a review never changes a stored score."""
+
+    __tablename__ = "reviews"
+
+    run_id = Column(String(12), ForeignKey("runs.id"), primary_key=True)
+    task_id = Column(String(100), primary_key=True)
+    reviewer = Column(String(200), primary_key=True)
+    human_score = Column(Float, nullable=False)
+    agrees_with_judge = Column(Boolean, nullable=False)
+    note = Column(Text, nullable=False, default="")
+    created_at = Column(Float, nullable=False)
+
+    def as_dict(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "task_id": self.task_id,
+            "reviewer": self.reviewer,
+            "human_score": self.human_score,
+            "agrees_with_judge": self.agrees_with_judge,
+            "note": self.note,
+            "created_at": self.created_at,
+        }
+
+
+class AuditEvent(Base):
+    """The audit log. Every state change on a run writes a row here,
+    so any run can be traced back to the exact tasks, model, scores
+    and decisions that produced it."""
+
+    __tablename__ = "audit"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    run_id = Column(String(12), nullable=False, index=True)
+    event = Column(String(100), nullable=False)
+    detail = Column(Text, nullable=False, default="")
+    created_at = Column(Float, nullable=False)
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "run_id": self.run_id,
+            "event": self.event,
+            "detail": self.detail,
+            "created_at": self.created_at,
+        }
+
+
+class JudgeQuota(Base):
+    """Judge calls used per UTC day. One row per day; the worker
+    increments it on every judge call and refuses to spend more than
+    the daily cap, so Sherif's free key is never drained in a day."""
+
+    __tablename__ = "judge_quota"
+
+    day = Column(String(10), primary_key=True)
+    calls = Column(Integer, nullable=False, default=0)
+    cap = Column(Integer, nullable=False, default=400)
+
+    def as_dict(self) -> dict:
+        return {"day": self.day, "calls": self.calls, "cap": self.cap}
+
+
+class KeyUsage(Base):
+    """Tasks submitted per API key per UTC day, for the per key daily
+    cap. A key that has spent its day is told plainly to come back
+    tomorrow, never silently queued."""
+
+    __tablename__ = "key_usage"
+
+    key_id = Column(Integer, ForeignKey("api_keys.id"), primary_key=True)
+    day = Column(String(10), primary_key=True)
+    tasks_submitted = Column(Integer, nullable=False, default=0)
+
+    __table_args__ = (
+        Index("ix_key_usage_day", "day"),
+    )
+
+    def as_dict(self) -> dict:
+        return {
+            "key_id": self.key_id,
+            "day": self.day,
+            "tasks_submitted": self.tasks_submitted,
+        }
+
+
+__all__ = [
+    "Base",
+    "ApiKey",
+    "Run",
+    "Job",
+    "Result",
+    "Review",
+    "AuditEvent",
+    "JudgeQuota",
+    "KeyUsage",
+    "RUN_STATUSES",
+    "JOB_STATUSES",
+    "CONFIGS",
+]

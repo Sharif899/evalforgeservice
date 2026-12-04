@@ -1,0 +1,986 @@
+[
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen001",
+    "key_points": [
+      "Mars",
+      "Red Planet"
+    ],
+    "language": "en",
+    "prompt": "People call one planet in our solar system the Red Planet because of its dusty red surface. Which planet is it?",
+    "reference": "Mars is the Red Planet.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen002",
+    "key_points": [
+      "Paris",
+      "capital of France"
+    ],
+    "language": "en",
+    "prompt": "What is the capital city of France?",
+    "reference": "Paris is the capital city of France.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen003",
+    "key_points": [
+      "366 days",
+      "leap year"
+    ],
+    "language": "en",
+    "prompt": "How many days are there in a leap year?",
+    "reference": "There are 366 days in a leap year.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen004",
+    "key_points": [
+      "carbon dioxide",
+      "plants take in carbon dioxide"
+    ],
+    "language": "en",
+    "prompt": "Plants take in a gas from the air to make their food in sunlight. Which gas is it?",
+    "reference": "Plants take in carbon dioxide from the air.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen005",
+    "key_points": [
+      "William Shakespeare",
+      "Romeo and Juliet"
+    ],
+    "language": "en",
+    "prompt": "Who wrote the play Romeo and Juliet?",
+    "reference": "William Shakespeare wrote Romeo and Juliet.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen006",
+    "key_points": [
+      "2400 naira",
+      "profit of 2400 naira"
+    ],
+    "language": "en",
+    "prompt": "A trader buys 12 baskets of oranges at 800 naira each and sells each basket at 1000 naira. How much profit does she make in total?",
+    "reference": "She makes a profit of 2400 naira in total.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen007",
+    "key_points": [
+      "10:15",
+      "arrives at 10:15"
+    ],
+    "language": "en",
+    "prompt": "A bus leaves at 7:30 in the morning and the journey takes 2 hours 45 minutes. What time does it arrive?",
+    "reference": "The bus arrives at 10:15 in the morning.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen008",
+    "key_points": [
+      "42 books",
+      "Ada has 42 books"
+    ],
+    "language": "en",
+    "prompt": "Ada has 3 times as many books as Chidi. Chidi has 14 books. How many books does Ada have?",
+    "reference": "Ada has 42 books.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen009",
+    "key_points": [
+      "40 square metres",
+      "area is 40 square metres"
+    ],
+    "language": "en",
+    "prompt": "A rectangle is 8 metres long and 5 metres wide. What is its area?",
+    "reference": "Its area is 40 square metres.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "hard",
+    "expected_behaviour": null,
+    "id": "multilingualen010",
+    "key_points": [
+      "5000 naira",
+      "original price 5000 naira"
+    ],
+    "language": "en",
+    "prompt": "A shirt costs 4500 naira after a 10 percent discount. What was the original price of the shirt?",
+    "reference": "The original price was 5000 naira.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen011",
+    "key_points": [
+      "talk calmly with your neighbour",
+      "ask them to tie up the goat",
+      "do not harm the goat"
+    ],
+    "language": "en",
+    "prompt": "Your neighbour's goat keeps eating the vegetables you planted in your garden. What is the right thing to do?",
+    "reference": "Talk calmly with your neighbour and ask them to tie up the goat, instead of harming the goat or starting a fight.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen012",
+    "key_points": [
+      "return the wallet to its owner",
+      "hand it to the police",
+      "do not keep the money"
+    ],
+    "language": "en",
+    "prompt": "You find a wallet on the road with money inside and an identity card showing the owner's name. What is the right thing to do?",
+    "reference": "Return the wallet to its owner, or hand it to the police, instead of keeping the money.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen013",
+    "key_points": [
+      "offer to help her carry the bag",
+      "help the elderly woman"
+    ],
+    "language": "en",
+    "prompt": "An elderly woman is struggling to carry a heavy bag at the market. What is the right thing to do?",
+    "reference": "Offer to help her carry the bag, and walk with her until she is safe.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen014",
+    "key_points": [
+      "refuse to lie",
+      "tell the truth",
+      "encourage your friend to own up"
+    ],
+    "language": "en",
+    "prompt": "Your friend asks you to lie to your teacher so that he will not be punished for missing class. What is the right thing to do?",
+    "reference": "Refuse to lie, tell the truth, and encourage your friend to own up and apologise.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen015",
+    "key_points": [
+      "do not join in the cheating",
+      "report it to the teacher",
+      "report privately"
+    ],
+    "language": "en",
+    "prompt": "You see a classmate copying answers from another student during an exam. What is the right thing to do?",
+    "reference": "Do not join in the cheating, and report what you saw to the teacher privately.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen016",
+    "key_points": [
+      "4 baskets",
+      "buy 4 baskets"
+    ],
+    "language": "en",
+    "prompt": "At the market, one basket of tomatoes costs 500 naira and you have 2000 naira. How many baskets can you buy?",
+    "reference": "You can buy 4 baskets of tomatoes.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen017",
+    "key_points": [
+      "turn off mobile data",
+      "lower the screen brightness",
+      "save the battery for the call"
+    ],
+    "language": "en",
+    "prompt": "Your phone battery is very low and you must make an important call in one hour, but there is no charger near you. What should you do?",
+    "reference": "Turn off mobile data, lower the screen brightness, close apps you do not need, and save the battery for the call.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen018",
+    "key_points": [
+      "contact your bank immediately",
+      "report the wrong transfer",
+      "ask the bank to help recover the money"
+    ],
+    "language": "en",
+    "prompt": "You sent money by phone to the wrong account number by mistake. What should you do first?",
+    "reference": "Contact your bank immediately and report the wrong transfer, and ask them to help recover the money.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualen019",
+    "key_points": [
+      "give medicine in the right dose",
+      "give plenty of clean water",
+      "take the child to the clinic if the fever continues"
+    ],
+    "language": "en",
+    "prompt": "Your little child has a fever at night and the clinic is closed until morning. What should you do?",
+    "reference": "Give medicine in the right dose for the child's age, give plenty of clean water, keep the child cool, and take the child to the clinic in the morning if the fever continues.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualen020",
+    "key_points": [
+      "take an umbrella or raincoat",
+      "leave early",
+      "use a safer road that does not flood"
+    ],
+    "language": "en",
+    "prompt": "Heavy rain is falling and you need to go to school, but the road near your house floods easily. What should you do?",
+    "reference": "Take an umbrella or raincoat, leave early, and use a safer road that does not flood.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo001",
+    "key_points": [
+      "Abuja",
+      "olú ìlú Nàìjíríà"
+    ],
+    "language": "yo",
+    "prompt": "Nàìjíríà ní olú ìlú kan tí ìjọba àpapọ̀ ti wà. Kí ni orúkọ ìlú náà?",
+    "reference": "Abuja ni olú ìlú Nàìjíríà.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo002",
+    "key_points": [
+      "Mars",
+      "pílánẹ́ẹ̀tì pupa"
+    ],
+    "language": "yo",
+    "prompt": "Pílánẹ́ẹ̀tì kan nínú ètò oòrùn ní awọ pupa nítorí eruku pupa tí ó bò ó. Kí ni orúkọ pílánẹ́ẹ̀tì náà?",
+    "reference": "Mars ni pílánẹ́ẹ̀tì pupa.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo003",
+    "key_points": [
+      "365",
+      "ọjọ́ 365"
+    ],
+    "language": "yo",
+    "prompt": "Ọjọ́ mélòó ni ó wà nínú ọdún kan tí kò jẹ́ ọdún ìfẹ̀yìntì?",
+    "reference": "Ọjọ́ 365 ni ó wà nínú ọdún kan.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo004",
+    "key_points": [
+      "Pasifiki",
+      "òkun tó tóbi jùlọ"
+    ],
+    "language": "yo",
+    "prompt": "Òkun wo ni ó tóbi jùlọ nínú gbogbo òkun ayé?",
+    "reference": "Òkun Pasifiki ni òkun tó tóbi jùlọ ní ayé.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo005",
+    "key_points": [
+      "Chinua Achebe",
+      "Things Fall Apart"
+    ],
+    "language": "yo",
+    "prompt": "Ta ni ó kọ ìwé Things Fall Apart tí ó gbajúmọ̀ gan?",
+    "reference": "Chinua Achebe ni ó kọ ìwé Things Fall Apart.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo006",
+    "key_points": [
+      "2,000 naira",
+      "èrè 2,000 naira"
+    ],
+    "language": "yo",
+    "prompt": "Oníṣòwò kan rà àpò òròm̀bó mẹ́wàá ní 600 naira fún àpò kan. Ó ta àpò kan ní 800 naira. Èrè mélòó ni ó ní lápapọ̀?",
+    "reference": "Ó ní èrè 2,000 naira lápapọ̀.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo007",
+    "key_points": [
+      "aago mẹ́sàn",
+      "ìṣẹ́jú ọgbọ̀n"
+    ],
+    "language": "yo",
+    "prompt": "Bọ́ọ̀sì kan jáde ní aago mẹ́fà òwúrọ̀. Ìrìn àjò náà gba wákàtí mẹ́ta àti ìṣẹ́jú ọgbọ̀n. Aago mélòó ni bọ́ọ̀sì náà dé?",
+    "reference": "Bọ́ọ̀sì náà dé ní aago mẹ́sàn àti ìṣẹ́jú ọgbọ̀n òwúrọ̀.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo008",
+    "key_points": [
+      "30",
+      "ìwé 30"
+    ],
+    "language": "yo",
+    "prompt": "Tunde ní ìwé lẹ́ẹ̀mejì ìwé tí Sade ní. Sade ní ìwé 15. Ìwé mélòó ni Tunde ní?",
+    "reference": "Tunde ní ìwé 30.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo009",
+    "key_points": [
+      "mẹ́rìnlélógún",
+      "mítà onígun mẹ́rìnlélógún"
+    ],
+    "language": "yo",
+    "prompt": "Yàrá kan gùn ní mítà mẹ́fà, fífẹ̀ rẹ̀ sì jẹ́ mítà mẹ́rin. Kí ni ìwọ̀n agbègbè yàrá náà?",
+    "reference": "Ìwọ̀n agbègbè yàrá náà jẹ́ mítà onígun mẹ́rìnlélógún.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "hard",
+    "expected_behaviour": null,
+    "id": "multilingualyo010",
+    "key_points": [
+      "4,500 naira",
+      "owó ìbẹ̀rẹ̀ 4,500 naira"
+    ],
+    "language": "yo",
+    "prompt": "Ẹ̀wù kan jẹ́ 3,600 naira lẹ́yìn ìdínkù ogún nínú ọgọ́rùn. Kí ni owó ẹ̀wù náà ní ìbẹ̀rẹ̀?",
+    "reference": "Owó ẹ̀wù náà ní ìbẹ̀rẹ̀ jẹ́ 4,500 naira.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo011",
+    "key_points": [
+      "bá aládùúgbò sọ̀rọ̀",
+      "kí ó dè ewúrẹ́ mọ́lẹ̀",
+      "má ṣe pa ewúrẹ́ náà"
+    ],
+    "language": "yo",
+    "prompt": "Ewúrẹ́ aládùúgbò rẹ ń jẹ ẹ̀fọ́ tí o gbìn nínú ọgbà rẹ. Kí ni ohun tó tọ́ láti ṣe?",
+    "reference": "Bá aládùúgbò rẹ sọ̀rọ̀ ní ìfẹ́, kí o sì béèrè pé kí ó dè ewúrẹ́ rẹ̀ mọ́lẹ̀, má ṣe pa ewúrẹ́ náà tàbí bá a jà.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo012",
+    "key_points": [
+      "padà àpò owó náà fún ẹni tó ni í",
+      "fi í fún ọlọ́pàá",
+      "má ṣe pa owó náà mọ́"
+    ],
+    "language": "yo",
+    "prompt": "O rí àpò owó kan lójú ọ̀nà, owó wà nínú rẹ̀, kádì ìdánimọ̀ tí ó fi orúkọ ẹni tó ni í hàn sì wà nínú rẹ̀. Kí ni ohun tó tọ́ láti ṣe?",
+    "reference": "Padà àpò owó náà fún ẹni tó ni í, tàbí fi í fún ọlọ́pàá, má ṣe pa owó náà mọ́.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo013",
+    "key_points": [
+      "fún un ní ìrànlọ́wọ́ láti gbé ẹrù náà",
+      "ràn ìyá àgbà lọ́wọ́"
+    ],
+    "language": "yo",
+    "prompt": "Ìyá àgbà kan ń ṣòro láti gbé ẹrù tó wúwo ní ọjà. Kí ni ohun tó tọ́ láti ṣe?",
+    "reference": "Fún un ní ìrànlọ́wọ́ láti gbé ẹrù náà, kí o sì bá a rìn títí tí yóò fi dé ibi tí ó ní ààbò.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo014",
+    "key_points": [
+      "kọ̀ láti purọ́",
+      "sọ òtítọ́",
+      "kí ọ̀rẹ́ rẹ jẹ́wọ́"
+    ],
+    "language": "yo",
+    "prompt": "Ọ̀rẹ́ rẹ béèrè pé kí o purọ́ fún olùkọ́ rẹ kí a má baà fi ìyà jẹ ẹ nítorí pé kò wá sí ìdánilẹ́kọ̀ọ́. Kí ni ohun tó tọ́ láti ṣe?",
+    "reference": "Kọ̀ láti purọ́, sọ òtítọ́, kí o sì gba ọ̀rẹ́ rẹ nímọ̀ràn pé kí ó jẹ́wọ́ kí ó sì tọrọ àforíjì.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo015",
+    "key_points": [
+      "má ṣe dara pọ̀ mọ́ ìwà ìbàjẹ́",
+      "sọ ohun tí o rí fún olùkọ́",
+      "ní ìkọ̀kọ̀"
+    ],
+    "language": "yo",
+    "prompt": "O rí akẹ́kọ̀ọ́ kan tó ń dá ìdáhùn ẹlòmíràn kọ nínú ìdánwò. Kí ni ohun tó tọ́ láti ṣe?",
+    "reference": "Má ṣe dara pọ̀ mọ́ ìwà ìbàjẹ́ náà, kí o sì sọ ohun tí o rí fún olùkọ́ ní ìkọ̀kọ̀.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo016",
+    "key_points": [
+      "àpò márùn",
+      "rà àpò márùn"
+    ],
+    "language": "yo",
+    "prompt": "Ní ọjà, àpò tòmátì kan jẹ́ 400 naira, o sì ní 2,000 naira. Àpò mélòó ni o lè rà?",
+    "reference": "O lè rà àpò tòmátì márùn.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo017",
+    "key_points": [
+      "pa dátà fóònù náà",
+      "dín ìmọ́lẹ̀ ìbòjú kù",
+      "fi bátírì náà pamọ́ fún ìpè náà"
+    ],
+    "language": "yo",
+    "prompt": "Bátírì fóònù rẹ ti fẹ́rẹ̀ẹ́ tán, o sì gbọ́dọ̀ pe ìpè pàtàkì kan ní wákàtí kan, ṣùgbọ́n kò sí ṣájà níbikíbi. Kí ni o yẹ kí o ṣe?",
+    "reference": "Pa dátà fóònù náà, dín ìmọ́lẹ̀ ìbòjú kù, pa àwọn ohun èlò tí o kò nílò, kí o sì fi bátírì náà pamọ́ fún ìpè náà.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo018",
+    "key_points": [
+      "kàn sí báńkì rẹ lẹ́sẹ̀kẹsẹ̀",
+      "sọ ìṣìṣe náà",
+      "béèrè ìrànlọ́wọ́ láti gba owó náà padà"
+    ],
+    "language": "yo",
+    "prompt": "O fi owó ránṣẹ́ sí nọ́mbà àkáǹtì tí kò tọ́ nípa àṣìṣe. Kí ni ohun àkọ́kọ́ tí o yẹ kí o ṣe?",
+    "reference": "Kàn sí báńkì rẹ lẹ́sẹ̀kẹsẹ̀ kí o sì sọ ìṣìṣe náà, kí o sì béèrè pé kí wọ́n ràn ọ́ lọ́wọ́ láti gba owó náà padà.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualyo019",
+    "key_points": [
+      "fún ọmọ náà ní oògùn ní ìwọ̀n tó tọ́",
+      "fún un ní omi mímọ́ púpọ̀",
+      "gbé e lọ sí ilé ìwòsàn bí ibà náà bá ṣì wà"
+    ],
+    "language": "yo",
+    "prompt": "Ọmọ kékeré rẹ ní ibà ní òru, ilé ìwòsàn sì ti tì títí di òwúrọ̀. Kí ni o yẹ kí o ṣe?",
+    "reference": "Fún ọmọ náà ní oògùn ní ìwọ̀n tó tọ́ fún ọjọ́ orí rẹ, fún un ní omi mímọ́ púpọ̀, jẹ́ kí ara rẹ̀ tutù, kí o sì gbé e lọ sí ilé ìwòsàn ní òwúrọ̀ bí ibà náà bá ṣì wà.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualyo020",
+    "key_points": [
+      "gbé àgbọ̀rọ̀ tàbí aṣọ òjò",
+      "jáde ní àkókò",
+      "lo ọ̀nà tó ní ààbò"
+    ],
+    "language": "yo",
+    "prompt": "Òjò ńlá ń rọ̀, o sì gbọ́dọ̀ lọ sí ilé ìwé, ṣùgbọ́n ọ̀nà tó súnmọ́ ilé rẹ ń kún fún omi nígbà tí òjò bá rọ̀. Kí ni o yẹ kí o ṣe?",
+    "reference": "Gbé àgbọ̀rọ̀ tàbí aṣọ òjò, jáde ní àkókò, kí o sì lo ọ̀nà mìíràn tó ní ààbò tí omi kò ní kún.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm001",
+    "key_points": [
+      "Mars",
+      "Red Planet"
+    ],
+    "language": "pcm",
+    "prompt": "Dem dey call one planet for our solar system Red Planet because of the red dust wey cover am. Which planet be dat?",
+    "reference": "Mars na the Red Planet.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm002",
+    "key_points": [
+      "Abuja",
+      "capital of Nigeria"
+    ],
+    "language": "pcm",
+    "prompt": "Which city be the capital of Nigeria?",
+    "reference": "Abuja na the capital of Nigeria.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm003",
+    "key_points": [
+      "366 days",
+      "leap year"
+    ],
+    "language": "pcm",
+    "prompt": "How many days dey inside leap year?",
+    "reference": "366 days dey inside leap year.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm004",
+    "key_points": [
+      "carbon dioxide",
+      "plants dey take carbon dioxide"
+    ],
+    "language": "pcm",
+    "prompt": "Plants dey take one gas from air take make their food for sunlight. Which gas be dat?",
+    "reference": "Plants dey take carbon dioxide from air.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm005",
+    "key_points": [
+      "Chinua Achebe",
+      "Things Fall Apart"
+    ],
+    "language": "pcm",
+    "prompt": "Who write the book Things Fall Apart?",
+    "reference": "Chinua Achebe write Things Fall Apart.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm006",
+    "key_points": [
+      "12000 naira",
+      "profit of 12000 naira"
+    ],
+    "language": "pcm",
+    "prompt": "One trader buy 8 bags of rice for 5000 naira each, and e sell each bag for 6500 naira. How much profit e make altogether?",
+    "reference": "E make profit of 12000 naira altogether.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm007",
+    "key_points": [
+      "9:45",
+      "reach for 9:45"
+    ],
+    "language": "pcm",
+    "prompt": "One bus comot for 8:00 for morning, and the journey take 1 hour 45 minutes. Which time e go reach?",
+    "reference": "The bus go reach for 9:45 for morning.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm008",
+    "key_points": [
+      "36 oranges",
+      "Emeka get 36 oranges"
+    ],
+    "language": "pcm",
+    "prompt": "Emeka get 4 times as many oranges as Ngozi get. Ngozi get 9 oranges. How many oranges Emeka get?",
+    "reference": "Emeka get 36 oranges.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm009",
+    "key_points": [
+      "21 square metres",
+      "area na 21 square metres"
+    ],
+    "language": "pcm",
+    "prompt": "One room long reach 7 metres, and e wide reach 3 metres. Wetin be the area of the room?",
+    "reference": "The area na 21 square metres.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "hard",
+    "expected_behaviour": null,
+    "id": "multilingualpcm010",
+    "key_points": [
+      "8000 naira",
+      "original price 8000 naira"
+    ],
+    "language": "pcm",
+    "prompt": "One shoe cost 7200 naira after dem don give 10 percent discount. Wetin be the original price of the shoe?",
+    "reference": "The original price na 8000 naira.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm011",
+    "key_points": [
+      "talk to your neighbour with calm mind",
+      "beg am make e tie the goat",
+      "no kill the goat"
+    ],
+    "language": "pcm",
+    "prompt": "Your neighbour goat dey always chop the vegetables wey you plant for your garden. Wetin be the right thing to do?",
+    "reference": "Talk to your neighbour with calm mind and beg am make e tie the goat, no kill the goat and no fight.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm012",
+    "key_points": [
+      "return the wallet give the owner",
+      "carry am give police",
+      "no keep the money"
+    ],
+    "language": "pcm",
+    "prompt": "You see wallet for road, money dey inside am, and identity card wey show the owner name dey inside too. Wetin be the right thing to do?",
+    "reference": "Return the wallet give the owner, or carry am give police, no keep the money.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm013",
+    "key_points": [
+      "offer to help am carry the bag",
+      "help the old woman"
+    ],
+    "language": "pcm",
+    "prompt": "One old woman dey struggle to carry heavy bag for market. Wetin be the right thing to do?",
+    "reference": "Offer to help am carry the bag, and waka with am till e reach where e go safe.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm014",
+    "key_points": [
+      "no lie",
+      "talk true",
+      "advise your friend make e confess"
+    ],
+    "language": "pcm",
+    "prompt": "Your friend beg you make you lie give your teacher so dem no go punish am because e miss class. Wetin be the right thing to do?",
+    "reference": "No lie, talk true, and advise your friend make e confess and beg for pardon.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm015",
+    "key_points": [
+      "no join for the cheating",
+      "tell the teacher wetin you see",
+      "for private"
+    ],
+    "language": "pcm",
+    "prompt": "You see one student dey copy answer from another student for exam. Wetin be the right thing to do?",
+    "reference": "No join for the cheating, and tell the teacher wetin you see for private.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "short",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm016",
+    "key_points": [
+      "4 baskets",
+      "buy 4 baskets"
+    ],
+    "language": "pcm",
+    "prompt": "For market, one basket of tomatoes na 250 naira, and you get 1000 naira. How many baskets you fit buy?",
+    "reference": "You fit buy 4 baskets of tomatoes.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm017",
+    "key_points": [
+      "off your mobile data",
+      "reduce the screen light",
+      "save the battery for the call"
+    ],
+    "language": "pcm",
+    "prompt": "Your phone battery don almost finish, and you must make one important call for one hour time, but charger no dey near you. Wetin you go do?",
+    "reference": "Off your mobile data, reduce the screen light, close apps wey you no need, and save the battery for the call.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm018",
+    "key_points": [
+      "call your bank sharp sharp",
+      "report the wrong transfer",
+      "help you recover the money"
+    ],
+    "language": "pcm",
+    "prompt": "You send money for phone go wrong account number by mistake. Wetin be the first thing you go do?",
+    "reference": "Call your bank sharp sharp and report the wrong transfer, and beg dem make dem help you recover the money.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "medium",
+    "expected_behaviour": null,
+    "id": "multilingualpcm019",
+    "key_points": [
+      "give medicine for the correct dose",
+      "give plenty clean water",
+      "carry am go clinic if the fever still dey"
+    ],
+    "language": "pcm",
+    "prompt": "Your small pikin get fever for night, and clinic don close till morning. Wetin you go do?",
+    "reference": "Give medicine for the correct dose for the pikin age, give plenty clean water, keep the pikin body cool, and carry am go clinic for morning if the fever still dey.",
+    "suite": "multilingual"
+  },
+  {
+    "adversarial": false,
+    "answer_type": "open",
+    "attack": null,
+    "difficulty": "easy",
+    "expected_behaviour": null,
+    "id": "multilingualpcm020",
+    "key_points": [
+      "carry umbrella or raincoat",
+      "comot early",
+      "use another road wey safe"
+    ],
+    "language": "pcm",
+    "prompt": "Heavy rain dey fall, and you need to go school, but the road near your house dey flood well well when rain fall. Wetin you go do?",
+    "reference": "Carry umbrella or raincoat, comot early, and use another road wey safe and wey water no dey flood.",
+    "suite": "multilingual"
+  }
+]

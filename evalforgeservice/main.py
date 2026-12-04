@@ -1,0 +1,88 @@
+"""App factory: build the FastAPI app, start the worker, stop it
+cleanly on shutdown.
+
+Run it with:
+    uvicorn --factory evalforgeservice.main:create_app --host 0.0.0.0 --port 8000
+
+The worker runs in a thread inside the API process by default, so a
+single free tier web service runs the whole service. Set
+WORKER_ENABLED=0 and run scripts/run_worker.py separately when the
+deploy has a second free service for the worker.
+"""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from . import __version__
+from .api import (
+    routes_admin,
+    routes_leaderboard,
+    routes_public,
+    routes_review,
+    routes_runs,
+)
+from .api.deps import AppState, get_state
+from .config import Settings, settings as default_settings
+from .worker import Worker
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    state: AppState = app.state.app_state
+    if state.admin_key_plaintext:
+        print(
+            "evalforgeservice admin key (save it now, it is never "
+            f"shown again): {state.admin_key_plaintext}"
+        )
+    if state.settings.worker_enabled:
+        worker = Worker(
+            state.settings, state.database, state.vault,
+            state.judge_service, name=state.settings.worker_name,
+        )
+        state.worker = worker
+        worker.start()
+        print(f"evalforgeservice worker started ({worker.name})")
+    yield
+    if state.worker is not None:
+        state.worker.stop()
+        print("evalforgeservice worker stopped")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the app for these settings. Tests pass their own
+    settings with a throwaway database."""
+    app_state = AppState(settings or default_settings)
+    app = FastAPI(
+        title="evalforgeservice",
+        version=__version__,
+        description="Live LLM evaluation and red teaming, as a public "
+        "service. Models under test are BYOK, the judge runs on the "
+        "service keys behind a daily cap.",
+        lifespan=lifespan,
+    )
+    app.state.app_state = app_state
+    app.dependency_overrides[get_state] = lambda: app_state
+    app.include_router(routes_public.router)
+    app.include_router(routes_runs.router)
+    app.include_router(routes_leaderboard.router)
+    app.include_router(routes_review.router)
+    app.include_router(routes_admin.router)
+    return app
+
+
+def main() -> None:
+    import uvicorn
+
+    uvicorn.run(
+        "evalforgeservice.main:create_app",
+        factory=True,
+        host="0.0.0.0",
+        port=8000,
+    )
+
+
+if __name__ == "__main__":
+    main()
