@@ -20,6 +20,14 @@ def make_engine(database_url: str):
         return create_engine(
             database_url, connect_args={"check_same_thread": False}
         )
+    # Render and other hosts hand out postgres:// URLs. SQLAlchemy
+    # reads a bare postgres scheme as psycopg2, which is not
+    # installed here. Point it at the psycopg v3 driver that
+    # requirements.txt already has.
+    if database_url.startswith("postgres://"):
+        database_url = "postgresql+psycopg://" + database_url[len("postgres://"):]
+    elif database_url.startswith("postgresql://"):
+        database_url = "postgresql+psycopg://" + database_url[len("postgresql://"):]
     return create_engine(database_url, pool_pre_ping=True)
 
 
