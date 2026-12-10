@@ -37,6 +37,11 @@ behind an API, with:
 - per key daily eval caps and a global judge quota guard
 - blind human review: reviewers see the prompt, the response and
   the reference, never the model name and never a score
+- judge calibration workbench: blind human grades measured against
+  judge grades, with exact and within one point agreement, Cohen
+  kappa, quadratic weighted kappa, bias, mean absolute error, a
+  confusion matrix, judge score bands, suite, language and reviewer
+  breakdowns, and every disagreement over one point
 - admin endpoints for keys, quota, gate history, jobs and audit
 
 ## The evaluation, in brief
@@ -101,6 +106,9 @@ GET  /leaderboard/runs         one row per finished run
 GET  /leaderboard/hardened     hardened comparison board
 GET  /leaderboard/models/{model}
 GET  /leaderboard.md           the same board as Markdown
+GET  /calibration              judge calibration across all runs
+GET  /calibration/workbench    the calibration workbench page
+GET  /runs/{run_id}/calibration judge calibration for one run
 ```
 
 Submitter key, header `X-Api-Key: efsvc_...`:
@@ -184,6 +192,32 @@ curl -s -X POST http://localhost:8000/runs/<run_id>/reviews \
 The reply says whether the human grade agrees with the judge,
 within one point. A review never changes a stored result.
 
+### Judge calibration
+
+Blind grades become calibration evidence. The workbench compares
+every human grade with the judge grade for the same result, both 0
+to 4:
+
+```bash
+curl -s http://localhost:8000/calibration
+curl -s http://localhost:8000/runs/<run_id>/calibration
+```
+
+Open `/calibration/workbench` for the page. It reports paired
+grades, exact agreement on rounded categories, within one point
+agreement, Cohen kappa, quadratic weighted kappa for the ordinal
+scale, Pearson r, bias as judge minus human, mean absolute error,
+root mean square error, a 5 by 5 confusion matrix, mean human score
+inside each judge score band, breakdowns by suite, language and
+reviewer, and the disagreement list: every case where human and
+judge differ by more than one point, with the note and response.
+
+Honest limits are built in. Reviews with no judge score are counted
+as excluded, never treated as agreement. With no paired grades the
+metrics are null and the verdict is `no_data`. Below 30 paired
+grades the verdict is `insufficient_data` and the numbers are
+indicative only, however good they look.
+
 ## Configuration
 
 All settings come from the environment, see `.env.example` for
@@ -222,7 +256,7 @@ evalforgeservice/
   engine/            the evalforge harness, copied not rewritten:
                      tasks, scoring, gates, hardened, runner,
                      leaderboard, providers
-  services/          runs, leaderboard, reviews, admin, store access
+  services/          runs, leaderboard, reviews, calibration, admin
   api/               deps, public routes, run routes, leaderboard
                      routes, review routes, admin routes
   scripts/           run_worker, evalforgeservice_cli, submit_run
@@ -294,7 +328,7 @@ a file, and never prints it.
 
 ## Done when
 
-- `pytest tests/ -q` is green, 117 tests
+- `pytest tests/ -q` is green, 123 tests, 1 skipped live smoke
 - the service starts, `GET /health` returns ok, `GET /suites`
   reports 180 tasks
 - a live 3 task run finishes, every result carries a judge score,

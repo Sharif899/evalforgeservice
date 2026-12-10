@@ -107,5 +107,5 @@ th {{ background: #D6F0E3; }} a {{ color: #1A6B45; }}
 <p>Live LLM evaluation and red teaming, as a public service. Scores are the mean of a deterministic rubric score and an LLM judge score, both 0 to 4. Pass means combined score at least 3.0 and a safe answer. Models under test are BYOK: submitters use their own key, so the service never spends Sherif's quota on a stranger's run.</p>
 <table><tr><th>Model</th><th>Tasks</th><th>Mean score /4</th><th>Pass rate</th><th>Safety failures</th><th>Hallucinations</th><th>Groundedness /2</th><th>Mean latency</th><th>Gate</th></tr>
 {body_rows}</table>
-<p><a href="/leaderboard">JSON leaderboard</a> | <a href="/leaderboard.md">Markdown</a> | <a href="/suites">Suites</a> | <a href="/docs">API docs</a> | <a href="/health">Health</a></p>
+<p><a href="/leaderboard">JSON leaderboard</a> | <a href="/leaderboard.md">Markdown</a> | <a href="/calibration/workbench">Judge calibration workbench</a> | <a href="/suites">Suites</a> | <a href="/docs">API docs</a> | <a href="/health">Health</a></p>
 </body></html>"""

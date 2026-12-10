@@ -11,14 +11,17 @@ agreement stats is public.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
 
 from ..schemas import (
+    CalibrationResponse,
     ReviewNextResponse,
     ReviewStatsResponse,
     ReviewSubmitRequest,
     ReviewSubmitResponse,
 )
+from ..services import calibration as calibration_service
 from ..services import reviews as review_service
 from .deps import AppState, KeyIdentity, get_db, get_state, require_api_key
 
@@ -82,3 +85,40 @@ def review_stats(
     state: AppState = Depends(get_state),
 ):
     return review_service.review_stats(session, state.database, run_id)
+
+
+@router.get(
+    "/runs/{run_id}/calibration",
+    response_model=CalibrationResponse,
+)
+def run_calibration(
+    run_id: str,
+    session: Session = Depends(get_db),
+    state: AppState = Depends(get_state),
+):
+    """Judge calibration for one run, from its blind human grades."""
+    return calibration_service.run_calibration(
+        session, state.database, run_id
+    )
+
+
+@router.get("/calibration", response_model=CalibrationResponse)
+def global_calibration(
+    session: Session = Depends(get_db),
+    state: AppState = Depends(get_state),
+):
+    """Judge calibration across every run in the service."""
+    return calibration_service.global_calibration(
+        session, state.database
+    )
+
+
+@router.get("/calibration/workbench", response_class=HTMLResponse)
+def calibration_workbench(
+    session: Session = Depends(get_db),
+    state: AppState = Depends(get_state),
+):
+    data = calibration_service.global_calibration(
+        session, state.database
+    )
+    return calibration_service.calibration_workbench_html(data)

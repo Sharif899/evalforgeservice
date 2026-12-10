@@ -137,3 +137,15 @@ class ServiceClient:
         )
         reply.raise_for_status()
         return reply.json()
+
+    def calibration(self) -> dict:
+        """Judge calibration across every run. Public, no key."""
+        reply = self.client.get("/calibration")
+        reply.raise_for_status()
+        return reply.json()
+
+    def run_calibration(self, run_id: str) -> dict:
+        """Judge calibration for one run. Public, no key."""
+        reply = self.client.get(f"/runs/{run_id}/calibration")
+        reply.raise_for_status()
+        return reply.json()

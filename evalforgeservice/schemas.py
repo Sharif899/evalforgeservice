@@ -239,6 +239,68 @@ class ReviewStatsResponse(BaseModel):
     mean_human_score: float | None
 
 
+class CalibrationBand(BaseModel):
+    judge_category: int
+    n: int
+    mean_human_score: float | None
+    mean_judge_score: float | None
+    bias: float | None
+
+
+class CalibrationBreakdown(BaseModel):
+    name: str
+    n: int
+    within_one_agreement_rate: float | None
+    bias: float | None
+    mean_absolute_error: float | None
+    cohen_kappa: float | None
+    quadratic_weighted_kappa: float | None
+
+
+class CalibrationDisagreement(BaseModel):
+    run_id: str
+    task_id: str
+    suite: str
+    language: str
+    reviewer: str
+    human_score: float
+    judge_score: float
+    difference: float
+    note: str
+    response: str
+
+
+class CalibrationResponse(BaseModel):
+    """Judge calibration from blind human grades. Null metrics mean
+    no paired grade exists yet, never a hidden zero."""
+
+    run_id: str | None
+    scope: str
+    paired_grades: int
+    excluded_without_judge: int
+    reviewed_tasks: int
+    reviewers: int
+    runs: int
+    exact_agreement_rate: float | None
+    within_one_agreement_rate: float | None
+    mean_human_score: float | None
+    mean_judge_score: float | None
+    bias: float | None
+    mean_absolute_error: float | None
+    root_mean_square_error: float | None
+    pearson_r: float | None
+    cohen_kappa: float | None
+    quadratic_weighted_kappa: float | None
+    verdict: str
+    verdict_detail: str
+    confusion_matrix: list[list[int]]
+    judge_bands: list[CalibrationBand]
+    by_suite: list[CalibrationBreakdown]
+    by_language: list[CalibrationBreakdown]
+    by_reviewer: list[CalibrationBreakdown]
+    disagreements: list[CalibrationDisagreement]
+
+
 class ApiKeyCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     daily_task_cap: int = Field(180, ge=1, le=10000)
