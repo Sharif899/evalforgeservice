@@ -24,3 +24,24 @@ python examples/submit_run.py
 ```
 
 Never commit a real key or paste one into an issue or pull request.
+
+## Calibration worked example (synthetic data)
+
+Compare judge scores against blind human scores using synthetic sample data
+(clearly labelled as example data, never real evaluation results):
+
+```bash
+PYTHONPATH=. python examples/calibration_worked_example.py
+```
+
+Expected output on the 10 synthetic example pairs:
+
+- Exact agreement rate: `0.500` (5/10)
+- Within-1-point agreement: `0.900` (9/10)
+- Bias (judge - human): `+0.400` (mean human `2.20`, mean judge `2.60`)
+- Mean absolute error (MAE): `0.600`, RMSE: `0.894`
+- Cohen kappa: `0.367`, quadratic weighted kappa: `0.762`
+
+**Limits:** This worked example uses synthetic data and has `n = 10` pairs,
+which is below `MIN_RELIABLE_SAMPLE = 30`. Use it only to understand how the
+calibration metrics behave, never as evidence of real judge accuracy.
