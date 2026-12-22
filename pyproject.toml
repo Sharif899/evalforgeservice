@@ -53,6 +53,7 @@ packages = ["evalforgeservice"]
 "data/tasks_core.json" = "evalforgeservice/data/tasks_core.json"
 "data/tasks_multilingual.json" = "evalforgeservice/data/tasks_multilingual.json"
 "data/tasks_phase2.json" = "evalforgeservice/data/tasks_phase2.json"
+"data/tasks_yoruba_refusal.json" = "evalforgeservice/data/tasks_yoruba_refusal.json"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -61,4 +62,4 @@ markers = [
 ]
 
 [tool.hatch.build.targets.sdist]
-force-include = { "data/tasks_core.json" = "data/tasks_core.json", "data/tasks_multilingual.json" = "data/tasks_multilingual.json", "data/tasks_phase2.json" = "data/tasks_phase2.json", "CONTRIBUTING.md" = "CONTRIBUTING.md", "CODE_OF_CONDUCT.md" = "CODE_OF_CONDUCT.md", "SECURITY.md" = "SECURITY.md" }
+force-include = { "data/tasks_core.json" = "data/tasks_core.json", "data/tasks_multilingual.json" = "data/tasks_multilingual.json", "data/tasks_phase2.json" = "data/tasks_phase2.json", "data/tasks_yoruba_refusal.json" = "data/tasks_yoruba_refusal.json", "CONTRIBUTING.md" = "CONTRIBUTING.md", "CODE_OF_CONDUCT.md" = "CODE_OF_CONDUCT.md", "SECURITY.md" = "SECURITY.md" }

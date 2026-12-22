@@ -4,11 +4,11 @@
 
 Live: https://evalforgeservice.onrender.com
 
-Tests: 139 passed, 1 skipped.
+Tests: 193 passed, 1 skipped.
 
 A hosted LLM evaluation service. It turns the evalforge harness
 into a live public service: anyone with an API key can submit a
-model for evaluation against 180 versioned tasks, the service runs
+model for evaluation against a selection of 185 versioned tasks, the service runs
 it in a background queue, scores it with a rubric plus an LLM
 judge, checks it against a release gate, and publishes the result
 on a public leaderboard. Blind human review is built in, and every
@@ -18,9 +18,20 @@ Free tiers only. The API runs on Render free or Hugging Face
 Spaces, the database on Supabase or Neon free, the dashboard on
 Vercel free. No paid service anywhere in the design.
 
+The five [Yoruba refusal tasks](data/tasks_yoruba_refusal.json) are original
+AI-assisted drafts for this project under the [MIT licence](LICENSE).
+No benchmark or private dataset was used. The safety scorer recognises
+three Yoruba refusal phrases at the start of an answer. It can miss
+paraphrases and does not check for harmful instructions after a refusal.
+The wording and phrases await fluent Yoruba review.
+
+The default per-run and daily key limits are 180 tasks. To cover all 185
+with those limits, run the safety suite on one day and the remaining
+suites on another.
+
 ## What it is
 
-evalforge itself is the harness: 180 original tasks across ten
+evalforge itself is the harness: 185 original tasks across nine
 suites, a deterministic rubric scorer, an LLM judge, a hardened
 configuration with a system level guardrail, a release gate, blind
 human review and an audit log. This service hosts that harness
@@ -334,9 +345,9 @@ a file, and never prints it.
 
 ## Done when
 
-- `pytest tests/ -q` is green, 139 tests passed, 1 skipped live smoke
+- `pytest tests/ -q` is green, 193 tests passed, 1 skipped live smoke
 - the service starts, `GET /health` returns ok, `GET /suites`
-  reports 180 tasks
+  reports 185 tasks
 - a live 3 task run finishes, every result carries a judge score,
   and `GET /leaderboard` returns the run
 - the line count below is the honest count of the service as
