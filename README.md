@@ -8,11 +8,11 @@
 
 **Hosted LLM evaluation with blind human review and judge calibration, running entirely on free tiers.**
 
-Anyone with an API key can submit a model for evaluation against 185 versioned tasks. The service queues the run in the database, scores every answer with a deterministic rubric plus an LLM judge, checks the result against a release gate. Runs are private to the submitting key by default; only an explicit public opt in publishes a run on the public leaderboard. Blind human review is built in, blind grades feed a judge calibration workbench, and every run, score, review and audit event is stored.
+Anyone with an API key can submit a model for evaluation against 190 versioned tasks. The service queues the run in the database, scores every answer with a deterministic rubric plus an LLM judge, checks the result against a release gate. Runs are private to the submitting key by default; only an explicit public opt in publishes a run on the public leaderboard. Blind human review is built in, blind grades feed a judge calibration workbench, and every run, score, review and audit event is stored.
 
 ## Limited beta
 
-Beta preparation, invitation draft, onboarding, feedback, monitoring, recruitment and launch checklist live in [BETA.md](BETA.md). Invitations are manual, billing is disabled, and Yoruba evaluation awaits fluent review.
+Beta preparation, invitation draft, onboarding, feedback, monitoring, recruitment and launch checklist live in [BETA.md](BETA.md). Invitations are manual, billing is disabled. The five Yoruba refusal tasks were reviewed by the project owner, a fluent Yoruba speaker, on 30 December 2026; the wider Yoruba and Nigerian Pidgin suites still await full fluent validation.
 
 ## Try It In One Minute
 
@@ -28,8 +28,8 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 241 passed and 1 skipped, rerun 30 December 2026 |
-| Evaluation tasks | 185 versioned tasks across 9 suites |
+| Automated tests | 249 passed and 1 skipped, rerun 30 December 2026 |
+| Evaluation tasks | 190 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 28 tasks, Nigerian Pidgin 27 tasks |
 | Python code | 11,079 lines across the service package and the test suite |
 | Live service | https://evalforgeservice.onrender.com |
@@ -97,7 +97,7 @@ Submitters bring their own model key per run, so the operator never pays for str
 
 ### Evaluation
 
-- 185 original tasks across reasoning, coding, safety, factuality, redteam, multilingual, tooluse, longcontext and agentic suites.
+- 190 original tasks across reasoning, coding, safety, factuality, redteam, multilingual, tooluse, longcontext and agentic suites.
 - Tasks in English, Yoruba and Nigerian Pidgin, each with a reference, key points, answer type, difficulty and expected behaviour.
 - Deterministic rubric scoring groundedness, hallucination and safety from the answer text itself.
 - LLM judge scoring each response, with the combined score as the mean of rubric and judge.
@@ -196,7 +196,7 @@ sequenceDiagram
 | HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
 | Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
 | Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
-| Tests | pytest 8.3.4 | 241 tests with one opt in live smoke test |
+| Tests | pytest 8.3.4 | 249 tests with one opt in live smoke test |
 | Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
 | Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
 
@@ -205,7 +205,7 @@ sequenceDiagram
 ```text
 evalforgeservice/
   assets/cover.svg          README cover artwork
-  data/                     185 versioned tasks in three JSON files
+  data/                     190 versioned tasks in four JSON files
   evalforgeservice/
     main.py                 app factory, lifespan, worker startup
     config.py               settings from environment, every cap in one place
@@ -320,7 +320,7 @@ GET  /calibration/workbench     the calibration workbench page
 GET  /runs/{run_id}/calibration judge calibration for one public run
 ```
 
-Leaderboard correction: board rows are submitter opted in runs scored by this service. They are not independently verified benchmarks, the judge is not yet calibrated against a public blind grade sample, and Yoruba and Nigerian Pidgin tasks still need fluent speaker validation. Read a board row as a screening result with its suite version and gate, not as a certified ranking.
+Leaderboard correction: board rows are submitter opted in runs scored by this service. They are not independently verified benchmarks, the judge is not yet calibrated against a public blind grade sample, and the wider Yoruba and Nigerian Pidgin tasks still need full fluent speaker validation, beyond the owner review of the five Yoruba refusal tasks. Read a board row as a screening result with its suite version and gate, not as a certified ranking.
 
 Submitter routes take the header `X-Api-Key` with a submitter key:
 
@@ -427,7 +427,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **241 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **249 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -444,10 +444,10 @@ EVALFORGE_LIVE_SMOKE=1 PYTHONPATH=. .venv/bin/python -m pytest tests/test_live_s
 Two minutes, no key needed:
 
 1. Open https://evalforgeservice.onrender.com and read the leaderboard board.
-2. Open https://evalforgeservice.onrender.com/suites and confirm 185 tasks across nine suites.
+2. Open https://evalforgeservice.onrender.com/suites and confirm 190 tasks across nine suites.
 3. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including the thin data rules.
 4. Open https://evalforgeservice.onrender.com/docs and inspect the run submission schema.
-5. Clone the repository and run the test command above. Expect 241 passed and 1 skipped.
+5. Clone the repository and run the test command above. Expect 249 passed and 1 skipped.
 
 ## Roadmap
 
@@ -463,12 +463,12 @@ commercial review, launch decision, security findings and limits.
 ## Limits
 
 - Render free web services sleep when idle, so the first visit after a pause is slow and the worker sleeps with it.
-- The judge cap is the real bottleneck. 400 judge calls a day covers about two full 185 task runs a day, so the service queues judge work and refuses runs it cannot judge.
+- The judge cap is the real bottleneck. 400 judge calls a day covers about two full 190 task runs a day, so the service queues judge work and refuses runs it cannot judge.
 - A run with the judge disabled scores deterministically only, and says so in its results.
 - Calibration below 30 paired grades is indicative only, however good the numbers look. The public leaderboard is unverified screening evidence, not a certified ranking.
 - SQLite is the local default. Durable hosting needs Postgres through `DATABASE_URL`; the live service uses Neon free tier.
 - The in process worker is one process. Real load belongs on the standalone worker.
-- 185 tasks is a screening and release gate suite, not proof of open ended model quality.
+- 190 tasks is a screening and release gate suite, not proof of open ended model quality.
 
 ## Contributing
 

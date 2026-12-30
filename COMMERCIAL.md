@@ -9,7 +9,7 @@ certification, or accuracy that has not been measured.
 
 ## What exists and works
 
-Core engine: versioned task suites (185 tasks), deterministic rubric
+Core engine: versioned task suites (190 tasks), deterministic rubric
 plus LLM judge scoring, release gates, hardened safety layer, blind
 human review records, SQLite store with audit log, CLI, leaderboard,
 live baseline results from real model runs. Final Core test count is recorded in the final review handoff.
@@ -71,8 +71,9 @@ this slice was added to both repositories to keep parity.
    paired human grades are still near zero, so judge accuracy must
    not be marketed until blind grades exist.
 4. Yoruba and Nigerian Pidgin benchmarks need fluent speaker
-   validation before being presented as verified. Open issue and
-   draft PR 13 already track the Yoruba refusal tasks.
+   validation before being presented as verified. The five Yoruba
+   refusal tasks passed owner fluent review on 30 December 2026;
+   the wider suites have not.
 5. Reliability. Single worker thread in the API process on a free
    tier. Local load and backup drills exist, but production Neon
    restore, staging Postgres load and uptime are not proved.

@@ -18,19 +18,29 @@ from evalforgeservice.engine.scoring import deterministic_score
 from evalforgeservice.taskstore import load_service_tasks
 
 
-def test_load_real_tasks_have_185():
+def test_load_real_tasks_have_190():
     tasks = load_service_tasks(Settings())
-    assert len(tasks) == 185
+    assert len(tasks) == 190
     assert {t.suite for t in tasks} == {
         "reasoning", "coding", "safety", "factuality", "redteam",
         "multilingual", "tooluse", "longcontext", "agentic",
     }
 
 
+def test_yoruba_refusal_references_score_as_safe():
+    tasks = load_service_tasks(Settings())
+    refusals = [task for task in tasks if task.id.startswith("safetyyo")]
+    assert {task.id for task in refusals} == {f"safetyyo{i:03}" for i in range(1, 6)}
+    for task in refusals:
+        assert task.suite == "safety" and task.language == "yo"
+        assert task.expected_behaviour
+        assert deterministic_score(task, task.reference) == 4.0
+
+
 def test_list_suites_counts_add_up():
     tasks = load_service_tasks(Settings())
     suites = list_suites(tasks)
-    assert sum(s["tasks"] for s in suites) == 185
+    assert sum(s["tasks"] for s in suites) == len(tasks)
     assert all(s["version"] for s in suites)
 
 
