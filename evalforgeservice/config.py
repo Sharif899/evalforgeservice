@@ -85,6 +85,12 @@ class Settings:
     worker_enabled: bool = field(
         default_factory=lambda: _bool_env("WORKER_ENABLED", True)
     )
+    worker_lease_seconds: float = field(
+        default_factory=lambda: _float_env("WORKER_LEASE_SECONDS", 300.0)
+    )
+    submissions_per_minute: int = field(
+        default_factory=lambda: _int_env("SUBMISSIONS_PER_MINUTE", 10)
+    )
     worker_name: str = field(
         default_factory=lambda: os.environ.get("WORKER_NAME", "inprocess")
     )

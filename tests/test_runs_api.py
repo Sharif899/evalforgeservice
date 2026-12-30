@@ -17,7 +17,7 @@ def _submit(client, headers, **overrides):
     body = {
         "model": "gemini-3.5-flash-lite",
         "provider": "gemini",
-        "model_api_key": "test-model-key-12345678",
+        "model_api_key": "test-model-key-12345678", "public": True,
         "task_ids": ["REA-F1"],
     }
     body.update(overrides)

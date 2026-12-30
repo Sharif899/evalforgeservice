@@ -53,7 +53,7 @@ def test_judge_cap_refuses_a_run_it_cannot_fully_judge(tmp_path):
     state = application.state.app_state
     from conftest import fake_judge_call
 
-    state.judge_service.callable = lambda model=None: fake_judge_call
+    state.judge_service.callable = lambda model=None, run_id=None: fake_judge_call
     state.judge_service.available = lambda: True
     api = TestClient(application)
     key = api.post(

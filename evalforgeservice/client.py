@@ -59,7 +59,9 @@ class ServiceClient:
                    name: str | None = None, config: str = "baseline",
                    judge: bool = True,
                    judge_model: str | None = None,
-                   base_url: str | None = None) -> dict:
+                   base_url: str | None = None,
+                   public: bool = False,
+                   idempotency_key: str | None = None) -> dict:
         """Submit an evaluation. Returns the run id and queue place."""
         body = {
             "model": model,
@@ -67,6 +69,7 @@ class ServiceClient:
             "model_api_key": model_api_key,
             "config": config,
             "judge": judge,
+            "public": public,
         }
         if suites is not None:
             body["suites"] = suites
@@ -78,17 +81,20 @@ class ServiceClient:
             body["judge_model"] = judge_model
         if base_url is not None:
             body["base_url"] = base_url
-        reply = self.client.post("/runs", json=body, headers=self._headers())
+        headers = self._headers()
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
+        reply = self.client.post("/runs", json=body, headers=headers)
         reply.raise_for_status()
         return reply.json()
 
     def run_status(self, run_id: str) -> dict:
-        reply = self.client.get(f"/runs/{run_id}/status")
+        reply = self.client.get(f"/runs/{run_id}/status", headers=self._headers())
         reply.raise_for_status()
         return reply.json()
 
     def run_detail(self, run_id: str) -> dict:
-        reply = self.client.get(f"/runs/{run_id}")
+        reply = self.client.get(f"/runs/{run_id}", headers=self._headers())
         reply.raise_for_status()
         return reply.json()
 
@@ -139,13 +145,15 @@ class ServiceClient:
         return reply.json()
 
     def calibration(self) -> dict:
-        """Judge calibration across every run. Public, no key."""
+        """Judge calibration across public runs. No key needed."""
         reply = self.client.get("/calibration")
         reply.raise_for_status()
         return reply.json()
 
     def run_calibration(self, run_id: str) -> dict:
-        """Judge calibration for one run. Public, no key."""
-        reply = self.client.get(f"/runs/{run_id}/calibration")
+        """Judge calibration for one readable run."""
+        reply = self.client.get(
+            f"/runs/{run_id}/calibration", headers=self._headers()
+        )
         reply.raise_for_status()
         return reply.json()

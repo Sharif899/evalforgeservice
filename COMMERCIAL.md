@@ -20,10 +20,8 @@ submitter roles, per key daily task caps, judge daily quota, queued
 worker with job records, BYOK model keys Fernet encrypted and wiped
 after the run, blind review and calibration endpoints, public
 leaderboard, audit endpoints. Live health on 30 December 2026:
-status ok, Postgres, worker running, judge enabled. README test
-count on remote main: 185 passed, 1 skipped; the local checkout used
-for this slice was older (139 passed, 1 skipped), so counts must be
-rerun on remote main after merge, not copied from either number.
+status ok, Postgres, worker running, judge enabled. Test count rerun
+30 December 2026 after the private run slice: 203 passed, 1 skipped.
 
 ## Relationship between the repositories
 
@@ -55,16 +53,19 @@ this slice was added to both repositories to keep parity.
   No fake checkout, no simulated subscription.
 - Security headers and request ids on every response:
   nosniff, frame denial, no referrer, restricted permissions policy.
+- Owner scoped private runs by default with public opt in, private
+  runs excluded from boards and global calibration, idempotent
+  submission, per key submission rate limit, bounded inputs, judge
+  model allowlist, whole run judge reservation, judge rationale
+  stored per result, and a worker lease with heartbeat.
 
 ## Blocking gaps before enterprise sale
 
-1. Tenant isolation. Runs are public by design today: anyone can
-   read a run, its results, and now its report. There are no user
-   accounts, organisations, team workspaces, or private runs.
-   Selling to enterprise requires organisation scoped data, private
-   by default runs, and role based access beyond admin/submitter.
-   This is a schema and auth design decision with migration risk on
-   the live database; it needs owner approval before implementation.
+1. Tenant isolation, partly closed. Runs are now private by
+   default and owner scoped by API key, with public opt in. There
+   are still no user accounts, organisations, team workspaces, or
+   role based access beyond admin/submitter, which enterprise sale
+   still requires.
 2. Billing. No payment provider is integrated. Free tier rule: no
    card backed signup without explicit approval. A provider choice
    (and Nigeria payout route) must be approved before any billing
@@ -95,9 +96,9 @@ this slice was added to both repositories to keep parity.
 Phase A, done in this slice: confidence reporting, comparison and
 regression, PDF reports, usage metering, honest pricing, headers.
 
-Phase B, next with owner approval: organisation and private run
-design, migration plan with rollback, user authentication choice,
-role based access, audit log per organisation.
+Phase B, partly done: private by default owner scoped runs.
+Next with owner approval: organisations, user authentication
+choice, role based access, audit log per organisation.
 
 Phase C: billing provider approval, then subscriptions tied to the
 existing metering; team workspaces; customer admin.

@@ -19,7 +19,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .dbmodels import JudgeQuota, KeyUsage
+from .dbmodels import JudgeQuota, KeyUsage, Run
 
 
 def today_utc() -> str:
@@ -31,11 +31,13 @@ def judge_usage(session: Session, cap: int) -> dict:
     day = today_utc()
     row = session.get(JudgeQuota, day)
     used = row.calls if row is not None else 0
+    reserved = (row.reserved or 0) if row is not None else 0
     return {
         "day": day,
         "calls": used,
+        "reserved": reserved,
         "cap": cap,
-        "remaining": max(0, cap - used),
+        "remaining": max(0, cap - used - reserved),
     }
 
 
@@ -67,7 +69,10 @@ def reserve_judge_call(session: Session, cap: int) -> bool:
     _ensure_judge_row(session, day, cap)
     result = session.execute(
         update(JudgeQuota)
-        .where(JudgeQuota.day == day, JudgeQuota.calls < cap)
+        .where(
+            JudgeQuota.day == day,
+            JudgeQuota.calls + JudgeQuota.reserved < cap,
+        )
         .values(calls=JudgeQuota.calls + 1, cap=cap)
     )
     session.commit()
@@ -142,3 +147,77 @@ def reserve_key_tasks_capped(session: Session, key_id: int, tasks: int,
     )
     session.commit()
     return result.rowcount == 1
+
+
+def reserve_judge_calls(session: Session, cap: int, needed: int) -> bool:
+    """Reserve a whole run of judge calls atomically at submission.
+
+    Without this, two queued runs could each pass a remaining check
+    and together oversubscribe the day. Reserved calls count against
+    remaining until consumed by a real call or released at a terminal
+    state. Returns False, booking nothing, when they do not fit.
+    """
+    if needed <= 0:
+        return True
+    day = today_utc()
+    _ensure_judge_row(session, day, cap)
+    result = session.execute(
+        update(JudgeQuota)
+        .where(
+            JudgeQuota.day == day,
+            JudgeQuota.calls + JudgeQuota.reserved + needed <= cap,
+        )
+        .values(reserved=JudgeQuota.reserved + needed, cap=cap)
+    )
+    session.commit()
+    return result.rowcount == 1
+
+
+def consume_judge_reservation(session: Session, run_id: str) -> bool:
+    """Turn one reserved call for this run into a spent call.
+
+    Both counters move in one transaction, so remaining never
+    double counts and never frees a call that is about to be made.
+    """
+    day = today_utc()
+    run = session.get(Run, run_id)
+    if (
+        run is None or not run.judge_reserved
+        or run.judge_reservation_day != day
+    ):
+        return False
+    updated = session.execute(
+        update(Run)
+        .where(Run.id == run_id, Run.judge_reserved > 0)
+        .values(judge_reserved=Run.judge_reserved - 1)
+    )
+    if updated.rowcount != 1:
+        session.rollback()
+        return False
+    session.execute(
+        update(JudgeQuota)
+        .where(JudgeQuota.day == day, JudgeQuota.reserved > 0)
+        .values(
+            reserved=JudgeQuota.reserved - 1,
+            calls=JudgeQuota.calls + 1,
+        )
+    )
+    session.commit()
+    return True
+
+
+def release_judge_reservation(session: Session, run: Run) -> int:
+    """Release a run's unused reservation at a terminal state."""
+    amount = run.judge_reserved or 0
+    day = run.judge_reservation_day
+    if amount <= 0:
+        return 0
+    run.judge_reserved = 0
+    if day:
+        session.execute(
+            update(JudgeQuota)
+            .where(JudgeQuota.day == day, JudgeQuota.reserved >= amount)
+            .values(reserved=JudgeQuota.reserved - amount)
+        )
+    session.commit()
+    return amount

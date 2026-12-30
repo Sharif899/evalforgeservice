@@ -28,6 +28,7 @@ from .engine import providers
 from .engine.gates import evaluate_gate
 from .engine.hardened import HARDENED_SYSTEM
 from .engine.runner import QuotaHit, run_sync
+from . import quotas
 from .judge import JudgeQuotaExhausted, JudgeService
 from .security import KeyVault
 from .services.store_access import get_store
@@ -68,6 +69,7 @@ class Worker:
     def run_forever(self) -> None:
         while not self.stop_event.is_set():
             try:
+                self.recover_stale_jobs()
                 claimed = self.claim_one()
             except Exception:
                 claimed = None
@@ -80,13 +82,22 @@ class Worker:
                 continue
 
     def recover_stale_jobs(self) -> None:
-        """Re-queue jobs a dead worker left claimed or running. A job
-        that has failed too many times is marked failed, and its run
-        with it, so a poisoned run never loops forever."""
+        """Re-queue jobs whose worker lease has expired.
+
+        A live worker heartbeats its lease, so another process
+        starting up must not steal its job. Legacy rows with no
+        lease are treated as expired. A job that has failed too
+        many times is marked failed, and its run with it.
+        """
+        now = time.time()
         with self.database.session() as session:
             stale = (
                 session.query(Job)
                 .filter(Job.status.in_(("claimed", "running")))
+                .filter(
+                    (Job.lease_expires_at.is_(None))
+                    | (Job.lease_expires_at < now)
+                )
                 .all()
             )
             for job in stale:
@@ -105,6 +116,7 @@ class Worker:
                     job.status = "queued"
                     job.claimed_by = None
                     job.claimed_at = None
+                    job.lease_expires_at = None
                     job.updated_at = time.time()
             session.commit()
 
@@ -128,6 +140,10 @@ class Worker:
                         "status": "claimed",
                         "claimed_by": self.name,
                         "claimed_at": time.time(),
+                        "lease_expires_at": (
+                            time.time()
+                            + self.settings.worker_lease_seconds
+                        ),
                         "attempts": Job.attempts + 1,
                         "updated_at": time.time(),
                     },
@@ -137,9 +153,38 @@ class Worker:
             session.commit()
             if updated != 1:
                 return None
+            session.refresh(job)
             return job.as_dict()
 
+    def _heartbeat(self, job_id: int, stop: threading.Event) -> None:
+        interval = max(1.0, self.settings.worker_lease_seconds / 3)
+        while not stop.wait(interval):
+            with self.database.session() as session:
+                job = session.get(Job, job_id)
+                if job is None or job.claimed_by != self.name:
+                    return
+                if job.status not in ("claimed", "running"):
+                    return
+                job.lease_expires_at = (
+                    time.time() + self.settings.worker_lease_seconds
+                )
+                job.updated_at = time.time()
+                session.commit()
+
     def process_job(self, job: dict) -> None:
+        stop = threading.Event()
+        heartbeat = threading.Thread(
+            target=self._heartbeat, args=(job["id"], stop),
+            daemon=True,
+        )
+        heartbeat.start()
+        try:
+            self._process_job(job)
+        finally:
+            stop.set()
+            heartbeat.join(timeout=2.0)
+
+    def _process_job(self, job: dict) -> None:
         """Run one claimed job to completion, failure, or interruption."""
         run_id = job["run_id"]
         store = get_store(self.database)
@@ -192,7 +237,7 @@ class Worker:
         model_call = providers.to_model_call(client)
         judge_call = None
         if judge_enabled:
-            judge_call = self.judge_service.callable(judge_model)
+            judge_call = self.judge_service.callable(judge_model, run_id=run_id)
         system_prompt = HARDENED_SYSTEM if config == "hardened" else None
         guardrail = config == "hardened"
         resume = False
@@ -233,13 +278,21 @@ class Worker:
             return
         self._finish_done(run_id, job["id"])
 
+    def _release_judge(self, run_id: str) -> None:
+        with self.database.session() as session:
+            run = session.get(Run, run_id)
+            if run is not None:
+                quotas.release_judge_reservation(session, run)
+
     def _finish_done(self, run_id: str, job_id: int) -> None:
+        self._release_judge(run_id)
         store = get_store(self.database)
         store.wipe_byok_key(run_id)
         with self.database.session() as session:
             self._mark_job(session, job_id, "done")
 
     def _finish_failed(self, run_id: str, job_id: int, reason: str) -> None:
+        self._release_judge(run_id)
         store = get_store(self.database)
         store.fail_run(run_id, reason)
         store.wipe_byok_key(run_id)
@@ -251,6 +304,7 @@ class Worker:
         """Stop early with partial results. The gate is evaluated on
         what exists, so the run still reports honestly, and the
         submitter can resubmit the missing tasks as a new run."""
+        self._release_judge(run_id)
         store = get_store(self.database)
         results = store.get_results(run_id)
         verdict = evaluate_gate(results)
@@ -278,6 +332,8 @@ class Worker:
         if job is None:
             return
         job.status = status
+        if status in ("done", "failed"):
+            job.lease_expires_at = None
         job.updated_at = time.time()
         if error is not None:
             job.last_error = error

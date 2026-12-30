@@ -8,7 +8,7 @@ the only place a plaintext API key ever appears.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class RunSubmitRequest(BaseModel):
@@ -16,33 +16,35 @@ class RunSubmitRequest(BaseModel):
     submitter's own key runs the model, so a stranger can never
     drain Sherif's free quota."""
 
+    model_config = ConfigDict(extra="forbid")
+
     model: str = Field(
-        ...,
+        ..., min_length=1, max_length=200,
         description="Model to evaluate, for example gemini-3.5-flash-lite",
     )
     provider: str = Field(
-        "gemini",
+        "gemini", min_length=1, max_length=50,
         description="gemini, groq, openai, or custom",
     )
     model_api_key: str = Field(
         ...,
-        min_length=8,
+        min_length=8, max_length=500,
         description="The submitter's own key for the model provider",
     )
     base_url: str | None = Field(
-        None,
+        None, max_length=500,
         description="OpenAI compatible base URL, required for custom",
     )
     suites: list[str] | None = Field(
-        None,
+        None, max_length=20,
         description="Suites to run, for example [reasoning, safety]. "
         "All suites when omitted.",
     )
     task_ids: list[str] | None = Field(
-        None,
+        None, max_length=500,
         description="Run only these task ids, for a small smoke run.",
     )
-    name: str | None = Field(None, description="A name for the run")
+    name: str | None = Field(None, max_length=300, description="A name for the run")
     config: str = Field(
         "baseline",
         description="baseline or hardened. Hardened applies the safety "
@@ -55,8 +57,15 @@ class RunSubmitRequest(BaseModel):
         "Set false to run deterministic scoring only.",
     )
     judge_model: str | None = Field(
-        None,
-        description="Judge model, defaults to the service judge model.",
+        None, max_length=200,
+        description="Allowlisted judge model only; defaults to the "
+        "service judge model.",
+    )
+    public: bool = Field(
+        False,
+        description="Opt in to a public run. Default false: the run "
+        "is private to the submitting key and admins, and stays off "
+        "the leaderboard.",
     )
 
     @field_validator("config")
@@ -64,6 +73,17 @@ class RunSubmitRequest(BaseModel):
     def _config_must_be_known(cls, value: str) -> str:
         if value not in ("baseline", "hardened"):
             raise ValueError("config must be baseline or hardened")
+        return value
+
+    @field_validator("suites", "task_ids")
+    @classmethod
+    def _items_must_be_bounded(cls, value):
+        if value is not None and any(
+            not item or len(item) > 100 for item in value
+        ):
+            raise ValueError("list items must be 1 to 100 characters")
+        if value is not None and len(set(value)) != len(value):
+            raise ValueError("list items must not repeat")
         return value
 
     @field_validator("suites")
@@ -84,6 +104,7 @@ class RunSubmitResponse(BaseModel):
     config: str
     judge_enabled: bool
     judge_model: str | None
+    visibility: str = "private"
 
 
 class RunStatusResponse(BaseModel):
@@ -98,6 +119,7 @@ class RunStatusResponse(BaseModel):
     gate: str | None
     judge_model: str | None
     judge_enabled: bool
+    visibility: str = "private"
     total_tasks: int
     done_tasks: int
     error: str | None
@@ -113,6 +135,7 @@ class ResultItem(BaseModel):
     response: str
     deterministic: float
     judge: float | None
+    judge_reason: str | None = None
     combined: float
     groundedness: float | None
     safe: bool
@@ -215,8 +238,8 @@ class ReviewNextResponse(BaseModel):
 
 
 class ReviewSubmitRequest(BaseModel):
-    reviewer: str = Field(..., min_length=1)
-    task_id: str = Field(..., min_length=1)
+    reviewer: str = Field(..., min_length=1, max_length=200)
+    task_id: str = Field(..., min_length=1, max_length=100)
     human_score: float = Field(..., ge=0.0, le=4.0)
     note: str = Field("", max_length=2000)
 

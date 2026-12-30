@@ -331,9 +331,9 @@ def judge_api_key(provider: str, settings) -> str:
 def get_judge_client(model: str, settings) -> ChatClient:
     """Build the judge client for a model name. Gemini is the primary
     judge, Groq is the fallback; the caller decides which to use."""
-    if model.startswith("gemini"):
+    if model in PROVIDER_MODELS["gemini"]:
         provider = "gemini"
-    elif model.startswith("openai/gpt-oss"):
+    elif model in PROVIDER_MODELS["groq"]:
         provider = "groq"
     else:
         raise ModelError(f"unknown judge model: {model}")

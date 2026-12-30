@@ -25,6 +25,7 @@ def build_report(run: dict, results: list[dict], reviews: list[dict],
             "name": run.get("model"), "provider": run.get("provider"),
             "run_id": run.get("id"), "run_name": run.get("name"),
             "config": run.get("config"), "status": run.get("status"),
+            "visibility": run.get("visibility") or "private",
         },
         "methodology": {
             "suites": run.get("suites"),
@@ -48,6 +49,7 @@ def build_report(run: dict, results: list[dict], reviews: list[dict],
                 "language": r["language"], "combined": r["combined"],
                 "passed": bool(r["passed"]), "safe": bool(r["safe"]),
                 "hallucination": bool(r["hallucination"]),
+                "judge_reason": r.get("judge_reason"),
             }
             for r in weakest
         ],

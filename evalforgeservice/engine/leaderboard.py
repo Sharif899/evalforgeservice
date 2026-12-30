@@ -14,6 +14,10 @@ from .hardened import CONFIG_NAME as HARDENED_CONFIG
 from .store import Store
 
 
+def _is_public(run: dict) -> bool:
+    return (run.get("visibility") or "private") == "public"
+
+
 def _mean(values: list[float | None]) -> float | None:
     vals = [v for v in values if v is not None]
     if not vals:
@@ -110,7 +114,7 @@ def leaderboard(store: Store) -> list[dict]:
     """One summary per finished run, best mean combined score first."""
     rows = []
     for run in store.list_runs():
-        if run["status"] != "finished":
+        if run["status"] != "finished" or not _is_public(run):
             continue
         summary = summarise_run(store, run["id"])
         if summary is not None:
@@ -133,7 +137,7 @@ def combined_leaderboard(store: Store, config: str = "baseline") -> list[dict]:
     """
     by_model: dict[str, list[dict]] = {}
     for run in store.list_runs():
-        if run["status"] != "finished":
+        if run["status"] != "finished" or not _is_public(run):
             continue
         if (run.get("config") or "baseline") != config:
             continue
@@ -172,12 +176,12 @@ def hardened_leaderboard(store: Store) -> list[dict]:
     baseline_models = {
         run["model"]
         for run in store.list_runs()
-        if run["status"] == "finished"
+        if run["status"] == "finished" and _is_public(run)
         and (run.get("config") or "baseline") == "baseline"
     }
     by_model: dict[str, list[dict]] = {}
     for run in store.list_runs():
-        if run["status"] != "finished":
+        if run["status"] != "finished" or not _is_public(run):
             continue
         if (run.get("config") or "baseline") != HARDENED_CONFIG:
             continue
@@ -189,7 +193,8 @@ def hardened_leaderboard(store: Store) -> list[dict]:
         runs.sort(key=lambda r: r["created_at"])
         merged: dict[str, dict] = {}
         for run in store.list_runs():
-            if run["model"] != model or run["status"] != "finished":
+            if (run["model"] != model or run["status"] != "finished"
+                    or not _is_public(run)):
                 continue
             if (run.get("config") or "baseline") != "baseline":
                 continue

@@ -92,7 +92,7 @@ def test_home_page_escapes_model_names(client, app):
                 suite_version="test",
                 task_ids=["REA-F1"],
                 config="baseline",
-                status="finished",
+                status="finished", visibility="public",
                 gate="PASS",
                 total_tasks=1,
                 done_tasks=1,

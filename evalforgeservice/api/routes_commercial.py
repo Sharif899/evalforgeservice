@@ -18,15 +18,18 @@ from ..engine.gates import evaluate_gate
 from ..services.analytics import compare
 from ..services.report import build_report, report_pdf
 from ..services.store_access import get_store
-from .deps import AppState, KeyIdentity, get_db, get_state, require_api_key
+from ..services.access import require_readable
+from .deps import (
+    AppState, KeyIdentity, get_db, get_state, optional_api_key,
+    require_api_key,
+)
 
 router = APIRouter(tags=["commercial"])
 
 
-def _report(session: Session, state: AppState, run_id: str) -> dict:
-    run = session.get(Run, run_id)
-    if run is None:
-        raise HTTPException(status_code=404, detail="run not found")
+def _report(session: Session, state: AppState, run_id: str,
+            key=None) -> dict:
+    run = require_readable(session, run_id, key)
     store = get_store(state.database)
     results = store.get_results(run_id)
     verdict = evaluate_gate(results) if results else None
@@ -47,14 +50,16 @@ def _report(session: Session, state: AppState, run_id: str) -> dict:
 
 @router.get("/runs/{run_id}/report.json")
 def run_report_json(run_id: str, session: Session = Depends(get_db),
-                    state: AppState = Depends(get_state)):
-    return _report(session, state, run_id)
+                    state: AppState = Depends(get_state),
+                    key: KeyIdentity | None = Depends(optional_api_key)):
+    return _report(session, state, run_id, key)
 
 
 @router.get("/runs/{run_id}/report.pdf")
 def run_report_pdf(run_id: str, session: Session = Depends(get_db),
-                   state: AppState = Depends(get_state)):
-    pdf = report_pdf(_report(session, state, run_id))
+                   state: AppState = Depends(get_state),
+                   key: KeyIdentity | None = Depends(optional_api_key)):
+    pdf = report_pdf(_report(session, state, run_id, key))
     return Response(
         content=pdf, media_type="application/pdf",
         headers={"Content-Disposition":
@@ -65,12 +70,11 @@ def run_report_pdf(run_id: str, session: Session = Depends(get_db),
 @router.get("/compare")
 def compare_runs(base: str = Query(...), candidate: str = Query(...),
                  session: Session = Depends(get_db),
-                 state: AppState = Depends(get_state)):
+                 state: AppState = Depends(get_state),
+                 key: KeyIdentity | None = Depends(optional_api_key)):
     store = get_store(state.database)
     for run_id in (base, candidate):
-        if session.get(Run, run_id) is None:
-            raise HTTPException(status_code=404,
-                                detail=f"run not found: {run_id}")
+        require_readable(session, run_id, key)
     result = compare(store.get_results(base),
                      store.get_results(candidate))
     result["base_run_id"] = base
@@ -104,8 +108,9 @@ def pricing():
                 "with the operator; nothing here charges a card.",
         "tiers": [
             {"name": "Community", "price": "free",
-             "includes": ["public leaderboard", "BYOK runs within "
-                          "daily caps", "JSON and PDF reports"]},
+             "includes": ["private BYOK runs within "
+                          "daily caps", "public leaderboard opt in",
+                          "JSON and PDF reports"]},
             {"name": "Pilot", "price": "quoted per engagement",
              "includes": ["up to 200 reviewed cases", "blind human "
                           "calibration", "release gate report",

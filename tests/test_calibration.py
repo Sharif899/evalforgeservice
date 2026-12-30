@@ -28,7 +28,7 @@ def _finished_run(client, submitter_headers, run_worker, **overrides):
     body = {
         "model": "gemini-3.5-flash-lite",
         "provider": "gemini",
-        "model_api_key": "test-model-key-12345678",
+        "model_api_key": "test-model-key-12345678", "public": True,
         "task_ids": TASKS,
     }
     body.update(overrides)

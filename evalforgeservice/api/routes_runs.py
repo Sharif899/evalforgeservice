@@ -1,15 +1,16 @@
 """Run routes: submit an evaluation, follow its status, read its
 results, cancel it before it starts.
 
-Submission needs an API key. Reading a run is public: the run, its
-scores and its gate verdict are the public record. Cancelling needs
+Submission needs an API key. Runs are private to their owner by
+default; only a public opt in makes them readable by anyone.
+Cancelling needs
 the key that submitted the run, or an admin key. The submitter's
 model key never appears in any response.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ..schemas import (
@@ -25,8 +26,10 @@ from .deps import (
     KeyIdentity,
     get_db,
     get_state,
+    optional_api_key,
     require_api_key,
 )
+from ..services.access import require_readable
 
 router = APIRouter()
 
@@ -37,10 +40,14 @@ def submit_run(
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
     key: KeyIdentity = Depends(require_api_key),
+    idempotency_key: str | None = Header(
+        default=None, alias="Idempotency-Key", max_length=200
+    ),
 ):
     return run_service.submit_run(
         session, state.settings, state.database, state.vault,
         state.judge_service, key, payload,
+        idempotency_key=idempotency_key,
     )
 
 
@@ -51,9 +58,11 @@ def list_runs(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
+    key: KeyIdentity | None = Depends(optional_api_key),
 ):
     rows, total = run_service.list_runs(
-        session, status=status, model=model, limit=limit, offset=offset
+        session, status=status, model=model, limit=limit,
+        offset=offset, key=key,
     )
     return {"runs": rows, "total": total, "limit": limit, "offset": offset}
 
@@ -63,7 +72,9 @@ def get_run(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
+    key: KeyIdentity | None = Depends(optional_api_key),
 ):
+    require_readable(session, run_id, key)
     detail = run_service.get_run_detail(
         session, state.database, state.settings, run_id
     )
@@ -79,7 +90,9 @@ def get_results(
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
+    key: KeyIdentity | None = Depends(optional_api_key),
 ):
+    require_readable(session, run_id, key)
     from ..services.store_access import get_store
 
     store = get_store(state.database)
@@ -101,7 +114,9 @@ def get_results(
 def get_status(
     run_id: str,
     session: Session = Depends(get_db),
+    key: KeyIdentity | None = Depends(optional_api_key),
 ):
+    require_readable(session, run_id, key)
     status = run_service.get_run_status(session, run_id)
     if status is None:
         raise HTTPException(status_code=404, detail="run not found")

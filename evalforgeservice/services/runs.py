@@ -12,6 +12,8 @@ queued job, so a restart never loses it.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import time
 import uuid
 
@@ -63,10 +65,67 @@ def _tasks_for_request(settings: Settings, payload: RunSubmitRequest):
     return tasks
 
 
+def _fingerprint(payload: RunSubmitRequest) -> str:
+    """Payload identity for idempotency, excluding the model key."""
+    data = payload.model_dump(exclude={"model_api_key"})
+    return hashlib.sha256(
+        json.dumps(data, sort_keys=True).encode()
+    ).hexdigest()
+
+
+def _replay(session: Session, key_row, idempotency_key,
+            payload) -> RunSubmitResponse | None:
+    if not idempotency_key:
+        return None
+    existing = (
+        session.query(Run)
+        .filter_by(
+            created_by_key_id=key_row.id,
+            idempotency_key=idempotency_key,
+        )
+        .first()
+    )
+    if existing is None:
+        return None
+    if existing.idempotency_fingerprint != _fingerprint(payload):
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency-Key was already used with a "
+            "different run payload",
+        )
+    return RunSubmitResponse(
+        run_id=existing.id, status=existing.status,
+        tasks=existing.total_tasks, queue_position=0,
+        model=existing.model, provider=existing.provider,
+        config=existing.config, judge_enabled=existing.judge_enabled,
+        judge_model=existing.judge_model,
+        visibility=existing.visibility or "private",
+    )
+
+
 def submit_run(session: Session, settings: Settings, database: Database,
                vault: KeyVault, judge_service, key_row: ApiKey,
-               payload: RunSubmitRequest) -> RunSubmitResponse:
+               payload: RunSubmitRequest,
+               idempotency_key: str | None = None) -> RunSubmitResponse:
     """Validate and store a run. Raises HTTPException on any refusal."""
+    replay = _replay(session, key_row, idempotency_key, payload)
+    if replay is not None:
+        return replay
+    recent = (
+        session.query(Run)
+        .filter(
+            Run.created_by_key_id == key_row.id,
+            Run.created_at >= time.time() - 60,
+        )
+        .count()
+    )
+    if recent >= settings.submissions_per_minute:
+        raise HTTPException(
+            status_code=429,
+            detail="submission rate limit reached for this key; "
+            "retry after 60 seconds",
+            headers={"Retry-After": "60"},
+        )
     try:
         providers.validate_model(payload.provider, payload.model)
     except providers.ModelError as exc:
@@ -90,7 +149,10 @@ def submit_run(session: Session, settings: Settings, database: Database,
             f"{key_row.daily_task_cap} tasks already submitted today, "
             f"this run needs {len(tasks)} more. Come back tomorrow.",
         )
-    judge_model = payload.judge_model or settings.judge_model
+    try:
+        judge_model = judge_service.validate_model(payload.judge_model)
+    except (ValueError, AttributeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if payload.judge:
         if not judge_service.available():
             raise HTTPException(
@@ -121,9 +183,38 @@ def submit_run(session: Session, settings: Settings, database: Database,
             detail="the provider rejected the model key. Check the key "
             "and the provider, then submit again.",
         )
+    judge_reserved = 0
+    if payload.judge:
+        if not quotas.reserve_judge_calls(
+            session, settings.judge_daily_cap, len(tasks)
+        ):
+            remaining = judge_service.usage()["remaining"]
+            raise HTTPException(
+                status_code=429,
+                detail=f"judge daily cap nearly spent: {remaining} "
+                f"judge calls left today, this run needs "
+                f"{len(tasks)}. Submit with judge=false for "
+                "deterministic scoring only, or wait until tomorrow.",
+            )
+        judge_reserved = len(tasks)
     if not quotas.reserve_key_tasks_capped(
         session, key_row.id, len(tasks), key_row.daily_task_cap
     ):
+        if judge_reserved:
+            # Release the judge reservation booked above.
+            from ..dbmodels import JudgeQuota
+            from sqlalchemy import update as _update
+            session.execute(
+                _update(JudgeQuota)
+                .where(
+                    JudgeQuota.day == quotas.today_utc(),
+                    JudgeQuota.reserved >= judge_reserved,
+                )
+                .values(
+                    reserved=JudgeQuota.reserved - judge_reserved
+                )
+            )
+            session.commit()
         used_today = quotas.key_tasks_today(session, key_row.id)
         raise HTTPException(
             status_code=429,
@@ -146,6 +237,15 @@ def submit_run(session: Session, settings: Settings, database: Database,
         status="queued",
         judge_model=judge_model if payload.judge else None,
         judge_enabled=payload.judge,
+        visibility="public" if payload.public else "private",
+        idempotency_key=idempotency_key,
+        idempotency_fingerprint=(
+            _fingerprint(payload) if idempotency_key else None
+        ),
+        judge_reserved=judge_reserved,
+        judge_reservation_day=(
+            quotas.today_utc() if judge_reserved else None
+        ),
         created_by_key_id=key_row.id,
         total_tasks=len(tasks),
         done_tasks=0,
@@ -182,6 +282,7 @@ def submit_run(session: Session, settings: Settings, database: Database,
         config=payload.config,
         judge_enabled=payload.judge,
         judge_model=judge_model if payload.judge else None,
+        visibility="public" if payload.public else "private",
     )
 
 
@@ -198,6 +299,7 @@ def run_status_dict(run: Run) -> RunStatusResponse:
         gate=run.gate,
         judge_model=run.judge_model,
         judge_enabled=run.judge_enabled,
+        visibility=run.visibility or "private",
         total_tasks=run.total_tasks,
         done_tasks=run.done_tasks,
         error=run.error,
@@ -247,8 +349,16 @@ def get_run_detail(session: Session, database: Database,
 
 def list_runs(session: Session, status: str | None = None,
               model: str | None = None, limit: int = 50,
-              offset: int = 0) -> tuple[list[RunStatusResponse], int]:
+              offset: int = 0, key=None
+              ) -> tuple[list[RunStatusResponse], int]:
     query = session.query(Run).order_by(Run.created_at.desc())
+    if key is None:
+        query = query.filter(Run.visibility == "public")
+    elif not getattr(key, "is_admin", False):
+        query = query.filter(
+            (Run.visibility == "public")
+            | (Run.created_by_key_id == key.id)
+        )
     if status:
         query = query.filter(Run.status == status)
     if model:
@@ -281,6 +391,7 @@ def cancel_run(session: Session, database: Database,
     run.error = "cancelled by submitter before start"
     run.finished_at = time.time()
     session.commit()
+    quotas.release_judge_reservation(session, run)
     store = get_store(database)
     store.audit(run_id, "run_cancelled", "cancelled before start")
     store.wipe_byok_key(run_id)

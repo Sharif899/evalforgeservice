@@ -74,7 +74,7 @@ def test_client_submit_and_wait(
             provider="gemini",
             model_api_key="test-model-key-12345678",
             task_ids=["REA-F1", "COD-F1"],
-            name="client test run",
+            name="client test run", public=True,
         )
         run_id = submitted["run_id"]
         assert submitted["tasks"] == 2

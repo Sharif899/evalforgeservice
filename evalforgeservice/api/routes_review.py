@@ -23,7 +23,11 @@ from ..schemas import (
 )
 from ..services import calibration as calibration_service
 from ..services import reviews as review_service
-from .deps import AppState, KeyIdentity, get_db, get_state, require_api_key
+from ..services.access import require_readable
+from .deps import (
+    AppState, KeyIdentity, get_db, get_state, optional_api_key,
+    require_api_key,
+)
 
 router = APIRouter()
 
@@ -38,6 +42,7 @@ def next_review_item(
     state: AppState = Depends(get_state),
     key: KeyIdentity = Depends(require_api_key),
 ):
+    require_readable(session, run_id, key)
     item = review_service.next_blind_item(
         session, state.database, state.settings, run_id, reviewer
     )
@@ -57,6 +62,7 @@ def submit_review(
     state: AppState = Depends(get_state),
     key: KeyIdentity = Depends(require_api_key),
 ):
+    require_readable(session, run_id, key)
     return review_service.submit_review(
         session, state.database, run_id, payload
     )
@@ -67,7 +73,9 @@ def list_reviews(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
+    key: KeyIdentity | None = Depends(optional_api_key),
 ):
+    require_readable(session, run_id, key)
     return {
         "run_id": run_id,
         "reviews": review_service.list_reviews(
@@ -83,7 +91,9 @@ def review_stats(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
+    key: KeyIdentity | None = Depends(optional_api_key),
 ):
+    require_readable(session, run_id, key)
     return review_service.review_stats(session, state.database, run_id)
 
 
@@ -95,8 +105,10 @@ def run_calibration(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
+    key: KeyIdentity | None = Depends(optional_api_key),
 ):
     """Judge calibration for one run, from its blind human grades."""
+    require_readable(session, run_id, key)
     return calibration_service.run_calibration(
         session, state.database, run_id
     )

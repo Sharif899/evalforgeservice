@@ -47,7 +47,8 @@ def model_history(database: Database, model: str) -> list[dict]:
     store = get_store(database)
     rows = []
     for run in store.list_runs():
-        if run["model"] != model or run["status"] != "finished":
+        if (run["model"] != model or run["status"] != "finished"
+                or (run.get("visibility") or "private") != "public"):
             continue
         summary = engine_board.summarise_run(store, run["id"])
         if summary is not None:
