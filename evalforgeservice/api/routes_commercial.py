@@ -20,8 +20,8 @@ from ..services.report import build_report, report_pdf
 from ..services.store_access import get_store
 from ..services.access import require_readable
 from .deps import (
-    AppState, KeyIdentity, get_db, get_state, optional_api_key,
-    require_api_key,
+    AppState, KeyIdentity, get_db, get_state, optional_actor,
+    require_actor,
 )
 
 router = APIRouter(tags=["commercial"])
@@ -51,14 +51,14 @@ def _report(session: Session, state: AppState, run_id: str,
 @router.get("/runs/{run_id}/report.json")
 def run_report_json(run_id: str, session: Session = Depends(get_db),
                     state: AppState = Depends(get_state),
-                    key: KeyIdentity | None = Depends(optional_api_key)):
+                    key: KeyIdentity | None = Depends(optional_actor)):
     return _report(session, state, run_id, key)
 
 
 @router.get("/runs/{run_id}/report.pdf")
 def run_report_pdf(run_id: str, session: Session = Depends(get_db),
                    state: AppState = Depends(get_state),
-                   key: KeyIdentity | None = Depends(optional_api_key)):
+                   key: KeyIdentity | None = Depends(optional_actor)):
     pdf = report_pdf(_report(session, state, run_id, key))
     return Response(
         content=pdf, media_type="application/pdf",
@@ -71,7 +71,7 @@ def run_report_pdf(run_id: str, session: Session = Depends(get_db),
 def compare_runs(base: str = Query(...), candidate: str = Query(...),
                  session: Session = Depends(get_db),
                  state: AppState = Depends(get_state),
-                 key: KeyIdentity | None = Depends(optional_api_key)):
+                 key: KeyIdentity | None = Depends(optional_actor)):
     store = get_store(state.database)
     for run_id in (base, candidate):
         require_readable(session, run_id, key)
@@ -84,7 +84,7 @@ def compare_runs(base: str = Query(...), candidate: str = Query(...),
 
 @router.get("/usage/me")
 def my_usage(session: Session = Depends(get_db),
-             key: KeyIdentity = Depends(require_api_key)):
+             key: KeyIdentity = Depends(require_actor)):
     today = quotas.key_tasks_today(session, key.id)
     history = (
         session.query(KeyUsage).filter_by(key_id=key.id)

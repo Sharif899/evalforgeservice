@@ -1,0 +1,85 @@
+"""User accounts, sessions, organisations and audit.
+
+Passwords use PBKDF2 SHA256 with a random salt. Session tokens and
+API keys are shown once and stored only as SHA256 hashes.
+"""
+from __future__ import annotations
+import hashlib, hmac, re, secrets, time
+from ..dbmodels import ApiKey, AuditEvent, Membership, Organization, User, UserSession, AuthAttempt, ROLE_RANK
+from ..security import generate_api_key, hash_api_key, key_prefix
+
+SESSION_COOKIE="evalforge_session"
+SESSION_DAYS=14
+
+def hash_password(password:str)->str:
+    salt=secrets.token_bytes(16)
+    digest=hashlib.pbkdf2_hmac("sha256",password.encode(),salt,600_000)
+    return f"pbkdf2_sha256$600000${salt.hex()}${digest.hex()}"
+
+def verify_password(password:str,stored:str)->bool:
+    try:
+        _,rounds,salt,digest=stored.split("$")
+        candidate=hashlib.pbkdf2_hmac("sha256",password.encode(),bytes.fromhex(salt),int(rounds))
+        return hmac.compare_digest(candidate.hex(),digest)
+    except Exception:
+        return False
+
+def slugify(name:str)->str:
+    slug=re.sub(r"[^a-z0-9]+","",name.lower())[:60] or "workspace"
+    return slug
+
+def audit(session,event,org_id=None,user_id=None,run_id=None,detail=""):
+    session.add(AuditEvent(run_id=run_id,org_id=org_id,user_id=user_id,event=event,detail=detail[:500],created_at=time.time()))
+
+def rate_limit_auth(session,bucket,limit=10,window=900):
+    now=time.time()
+    count=session.query(AuthAttempt).filter(AuthAttempt.bucket==bucket,AuthAttempt.created_at>now-window).count()
+    if count>=limit:
+        return False
+    session.add(AuthAttempt(bucket=bucket,created_at=now)); session.commit(); return True
+
+def create_session(session,user):
+    token=secrets.token_urlsafe(32); now=time.time()
+    session.add(UserSession(user_id=user.id,token_hash=hash_api_key(token),created_at=now,expires_at=now+SESSION_DAYS*86400))
+    session.commit(); return token
+
+def user_for_token(session,token):
+    if not token: return None
+    row=session.query(UserSession).filter_by(token_hash=hash_api_key(token)).first()
+    if row is None or row.revoked_at or row.expires_at<time.time(): return None
+    user=session.get(User,row.user_id)
+    return user if user and user.is_active else None
+
+def membership(session,org_id,user_id):
+    return session.query(Membership).filter_by(org_id=org_id,user_id=user_id).first()
+
+def require_role(session,org_id,user_id,minimum):
+    m=membership(session,org_id,user_id)
+    if m is None or ROLE_RANK.get(m.role,0)<ROLE_RANK[minimum]: return None
+    return m
+
+def orgs_for_user(session,user_id):
+    rows=(session.query(Organization,Membership).join(Membership,Membership.org_id==Organization.id)
+          .filter(Membership.user_id==user_id).order_by(Organization.id).all())
+    return [{**org.as_dict(),"role":m.role} for org,m in rows]
+
+def make_key(session,user,org,name="dashboard",cap=180):
+    plain=generate_api_key()
+    row=ApiKey(name=name[:200],key_hash=hash_api_key(plain),key_prefix=key_prefix(plain),is_admin=False,is_active=True,
+               daily_task_cap=cap,created_at=time.time(),user_id=user.id if user else None,org_id=org.id if org else None)
+    session.add(row); session.flush(); return row,plain
+
+def register(session,email,password,display_name,org_name):
+    email=email.strip().lower(); now=time.time()
+    user=User(email=email,display_name=display_name.strip()[:200],password_hash=hash_password(password),is_active=True,created_at=now)
+    session.add(user); session.flush()
+    base=slugify(org_name or display_name or email.split("@")[0]); slug=base; n=2
+    while session.query(Organization).filter_by(slug=slug).first():
+        slug=f"{base}{n}"; n+=1
+    org=Organization(name=(org_name or display_name or "My workspace").strip()[:200],slug=slug,plan="community",created_at=now)
+    session.add(org); session.flush()
+    session.add(Membership(org_id=org.id,user_id=user.id,role="owner",created_at=now))
+    key,plain=make_key(session,user,org)
+    audit(session,"account.registered",org.id,user.id,detail=email)
+    session.commit()
+    return user,org,key,plain

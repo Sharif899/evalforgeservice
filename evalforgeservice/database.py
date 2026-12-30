@@ -64,10 +64,12 @@ class Database:
                 ("idempotency_key", "VARCHAR(200)"),
                 ("idempotency_fingerprint", "VARCHAR(64)"),
                 ("judge_reserved", "INTEGER NOT NULL DEFAULT 0"),
-                ("judge_reservation_day", "VARCHAR(10)"),
+                ("judge_reservation_day", "VARCHAR(10)"), ("created_by_user_id","INTEGER"), ("org_id","INTEGER"),
             ],
             "jobs": [("lease_expires_at", "FLOAT")],
             "results": [("judge_reason", "TEXT")],
+            "api_keys": [("user_id","INTEGER"),("org_id","INTEGER")],
+            "audit": [("org_id","INTEGER"),("user_id","INTEGER")],
             "judge_quota": [
                 ("reserved", "INTEGER NOT NULL DEFAULT 0")
             ],

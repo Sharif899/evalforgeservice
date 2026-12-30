@@ -247,6 +247,8 @@ def submit_run(session: Session, settings: Settings, database: Database,
             quotas.today_utc() if judge_reserved else None
         ),
         created_by_key_id=key_row.id,
+        created_by_user_id=getattr(key_row,'user_id',None),
+        org_id=getattr(key_row,'org_id',None),
         total_tasks=len(tasks),
         done_tasks=0,
         byok_key_enc=vault.encrypt(payload.model_api_key),
@@ -355,9 +357,14 @@ def list_runs(session: Session, status: str | None = None,
     if key is None:
         query = query.filter(Run.visibility == "public")
     elif not getattr(key, "is_admin", False):
+        from ..dbmodels import Membership
+        org_ids=[]
+        if getattr(key,'user_id',None):
+            org_ids=[m.org_id for m in session.query(Membership).filter_by(user_id=key.user_id).all()]
         query = query.filter(
-            (Run.visibility == "public")
-            | (Run.created_by_key_id == key.id)
+            (Run.visibility == "public") | (Run.created_by_key_id == key.id)
+            | (Run.created_by_user_id == key.user_id if getattr(key,'user_id',None) else False)
+            | (Run.org_id.in_(org_ids) if org_ids else False)
         )
     if status:
         query = query.filter(Run.status == status)
