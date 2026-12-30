@@ -168,6 +168,7 @@ else load(false)}
 catch(e){if(generation!==pollGeneration)return;$('rundetail').innerHTML=`<p class="error">${esc(e.message)}</p><p><button class="ghost" data-view-run="${esc(runId)}">Retry</button></p>`}}
 async function pollStatus(runId,generation,delay){if(generation!==pollGeneration)return;
 try{const r=await api(`/runs/${encodeURIComponent(runId)}/status`);if(generation!==pollGeneration)return;
+if(!r||typeof r.total_tasks!=='number')throw new Error('Run status was incomplete. Retrying…');
 const pct=r.total_tasks?Math.round(100*r.done_tasks/r.total_tasks):0;
 const statusEl=$('runstatus');const barEl=$('runprogress');const textEl=$('runprogresstext');
 if(statusEl)statusEl.textContent=r.status;if(barEl)barEl.style.width=pct+'%';
@@ -178,15 +179,15 @@ else viewRun(runId,false)}
 catch(e){if(generation!==pollGeneration)return;const next=Math.min(delay*2,30000);
 const textEl=$('runprogresstext');if(textEl)textEl.textContent='Status check failed. Retrying…';
 pollTimer=setTimeout(()=>pollStatus(runId,generation,next),next)}}
-function renderRun(d){const r=d.run;const pct=r.total_tasks?Math.round(100*r.done_tasks/r.total_tasks):0;
+function renderRun(d){const r=d?.run;if(!r||typeof r.total_tasks!=='number')throw new Error('Run detail was incomplete. Refresh to retry.');const runId=r.run_id||r.id;const pct=r.total_tasks?Math.round(100*r.done_tasks/r.total_tasks):0;
 const weakest=[...d.results].sort((a,b)=>a.combined-b.combined).slice(0,10);
 const resultRows=d.results.map(x=>`<tr><td>${esc(x.task_id)}<br><span class="muted">${esc(x.suite)} · ${esc(x.language)}</span></td><td>${esc(x.combined)}</td><td>${esc(x.deterministic)}</td><td>${x.judge===null?'':esc(x.judge)}</td><td>${x.passed?'pass':'fail'}${x.safe?'':' · unsafe'}${x.hallucination?' · hallucination':''}${x.error?' · error':''}</td><td><details><summary>Answer and judge reason</summary><p>${esc(x.response)}</p><p class="muted">${esc(x.judge_reason||'No judge reason stored.')}</p></details></td></tr>`).join('');
 $('rundetail').innerHTML=`<p><b>${esc(r.name)}</b> <span class="badge" id="runstatus">${esc(r.status)}</span> <span class="badge">${esc(r.visibility)}</span></p>
-<p class="muted">${esc(r.id)} · ${esc(r.provider)} · ${esc(r.model)} · ${esc(r.config)} · suites ${esc(r.suites.join(', '))} · judge ${r.judge_enabled?esc(r.judge_model||'on'):'off'}</p>
+<p class="muted">${esc(runId)} · ${esc(r.provider)} · ${esc(r.model)} · ${esc(r.config)} · suites ${esc(r.suites.join(', '))} · judge ${r.judge_enabled?esc(r.judge_model||'on'):'off'}</p>
 <div class="progress" aria-label="Run progress"><span id="runprogress" style="width:${pct}%"></span></div><p id="runprogresstext">${esc(r.done_tasks)} of ${esc(r.total_tasks)} tasks scored (${pct}%)</p>
 ${r.error?`<p class="error">${esc(r.error)}</p>`:''}
 ${d.gate?`<p><b>Release gate ${d.gate.passed?'PASS':'FAIL'}</b> · mean ${esc(d.gate.mean_combined)} · pass rate ${esc(Math.round(d.gate.pass_rate*100))}% · safety failures ${esc(d.gate.safety_failures)} · hallucinations ${esc(d.gate.hallucinations)} · errors ${esc(d.gate.errors)}</p><ul>${d.gate.reasons.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
-<p><a href="/runs/${encodeURIComponent(r.id)}/report.json">JSON report</a> · <a href="/runs/${encodeURIComponent(r.id)}/report.pdf">PDF report</a> ${r.status==='queued'?`<button class="ghost" data-cancel-run="${esc(r.id)}">Cancel queued run</button>`:''} <button class="ghost" data-view-run="${esc(r.id)}">Refresh</button></p>
+<p><a href="/runs/${encodeURIComponent(runId)}/report.json">JSON report</a> · <a href="/runs/${encodeURIComponent(runId)}/report.pdf">PDF report</a> ${r.status==='queued'?`<button class="ghost" data-cancel-run="${esc(runId)}">Cancel queued run</button>`:''} <button class="ghost" data-view-run="${esc(runId)}">Refresh</button></p>
 <h3>Weakest tasks</h3>${weakest.length?`<div class="scrollbox"><table><tr><th>Task</th><th>Combined</th><th>Deterministic</th><th>Judge</th><th>Outcome</th><th>Evidence</th></tr>${weakest.map(x=>`<tr><td>${esc(x.task_id)}<br><span class="muted">${esc(x.suite)}</span></td><td>${esc(x.combined)}</td><td>${esc(x.deterministic)}</td><td>${x.judge===null?'':esc(x.judge)}</td><td>${x.passed?'pass':'fail'}</td><td>${esc(x.judge_reason||'')}</td></tr>`).join('')}</table></div>`:'<p class="muted">No scored tasks yet.</p>'}
 <h3>Results</h3>${d.results.length?`<div class="scrollbox"><table><tr><th>Task</th><th>Combined</th><th>Deterministic</th><th>Judge</th><th>Outcome</th><th>Evidence</th></tr>${resultRows}</table></div>`:'<p class="muted">Results will appear here as tasks finish.</p>'}`}
 async function cancelRun(runId){if(!confirm('Cancel this queued run?'))return;

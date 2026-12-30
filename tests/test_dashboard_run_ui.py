@@ -247,3 +247,42 @@ def test_suites_publish_run_limit(client):
     reply = client.get("/suites")
     assert reply.status_code == 200
     assert reply.json()["max_tasks_per_run"] == 180
+
+
+def test_completed_run_refresh_uses_detail_run_id(client, fake_providers):
+    """Regression: detail payload names the id run_id, not id.
+
+    The dashboard Refresh button, report links and cancel button in
+    run detail read r.id, so Refresh after completion targeted
+    /runs/undefined and the detail could not reload.
+    """
+    _register(client)
+    reply = client.post("/runs", json=_payload())
+    assert reply.status_code == 202, reply.text
+    run_id = reply.json()["run_id"]
+
+    from evalforgeservice.dbmodels import Run
+
+    state = client.app.state.app_state
+    with state.database.session() as session:
+        run = session.get(Run, run_id)
+        run.status = "finished"
+        run.done_tasks = run.total_tasks
+        session.commit()
+
+    detail = client.get(f"/runs/{run_id}")
+    assert detail.status_code == 200, detail.text
+    payload = detail.json()
+    assert payload["run"]["run_id"] == run_id
+    assert payload["run"]["total_tasks"] == payload["run"]["done_tasks"] > 0
+    assert "id" not in payload["run"]
+
+    page = client.get("/dashboard").text
+    assert "const runId=r.run_id||r.id" in page
+    assert 'data-view-run="${esc(runId)}">Refresh' in page
+    assert "/runs/${encodeURIComponent(runId)}/report.json" in page
+    assert "/runs/${encodeURIComponent(runId)}/report.pdf" in page
+    assert 'data-view-run="${esc(r.id)}">Refresh' not in page
+    # A malformed detail or status payload must fail with a readable
+    # retry message, never "Cannot read properties of undefined".
+    assert "typeof r.total_tasks!=='number'" in page
