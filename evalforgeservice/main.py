@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse
 from . import __version__
 from .api import (
     routes_accounts,
+    routes_beta,
     routes_admin,
     routes_dashboard,
     routes_commercial,
@@ -84,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_accounts.router)
     app.include_router(routes_dashboard.router)
     app.include_router(routes_legal.router)
+    app.include_router(routes_beta.router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
