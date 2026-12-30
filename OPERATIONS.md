@@ -4,7 +4,12 @@
 
 Set `PUBLIC_BASE_URL` to the public HTTPS origin
 (`https://evalforgeservice.onrender.com` in production, already in
-`render.yaml`). Production mail uses the Mailjet HTTPS API: Render
+`render.yaml`). If that variable is missing, blank or still a
+localhost value on Render, the service falls back to the
+`RENDER_EXTERNAL_URL` Render injects at runtime, so verification,
+reset and invitation links never point at localhost from the
+hosted service. An explicit non localhost `PUBLIC_BASE_URL` still
+wins, which is how a custom domain takes over. Production mail uses the Mailjet HTTPS API: Render
 free web services block outbound SMTP ports 25, 465 and 587, so
 plain SMTP times out there even with correct credentials. Mailjet
 free needs no card and no sending domain, 200 emails a day.
