@@ -101,11 +101,24 @@ class Settings:
     smtp_password: str = field(default_factory=lambda: os.environ.get("SMTP_PASSWORD", ""))
     smtp_from: str = field(default_factory=lambda: os.environ.get("SMTP_FROM", ""))
     smtp_starttls: bool = field(default_factory=lambda: _bool_env("SMTP_STARTTLS", True))
+    brevo_api_key: str = field(default_factory=lambda: os.environ.get("BREVO_API_KEY", ""))
+    mail_from: str = field(default_factory=lambda: os.environ.get("MAIL_FROM", ""))
+    mail_from_name: str = field(default_factory=lambda: os.environ.get("MAIL_FROM_NAME", "EvalForge"))
     log_level: str = field(default_factory=lambda: os.environ.get("LOG_LEVEL", "INFO"))
     pdf_font_path: str = field(default_factory=lambda: os.environ.get("EVALFORGE_PDF_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
     webhook_timeout_seconds: float = field(default_factory=lambda: _float_env("WEBHOOK_TIMEOUT_SECONDS", 10.0))
+    def mail_from_address(self) -> str:
+        return (self.mail_from or self.smtp_from).strip()
+
+    def mail_provider(self) -> str:
+        if self.brevo_api_key and self.mail_from_address():
+            return "brevo"
+        if self.smtp_host and self.mail_from_address():
+            return "smtp"
+        return "none"
+
     def mail_enabled(self) -> bool:
-        return bool(self.smtp_host and self.smtp_from)
+        return self.mail_provider() != "none"
 
     def judge_enabled(self) -> bool:
         """True when at least one judge key is available."""

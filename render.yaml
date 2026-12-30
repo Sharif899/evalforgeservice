@@ -15,7 +15,13 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: PUBLIC_BASE_URL
+        value: "https://evalforgeservice.onrender.com"
+      - key: BREVO_API_KEY
         sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: "EvalForge"
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
@@ -33,4 +39,7 @@ services:
       - key: PYTHONUNBUFFERED
         value: "1"
     # Secrets, set in the Render dashboard, never in this file:
-    # ADMIN_API_KEY, SERVICE_ENCRYPTION_KEY, GEMINI_API_KEY, GROQ_API_KEY
+    # ADMIN_API_KEY, SERVICE_ENCRYPTION_KEY, GEMINI_API_KEY, GROQ_API_KEY,
+    # BREVO_API_KEY. MAIL_FROM must be the verified Brevo sender.
+    # Render free blocks SMTP ports 25, 465 and 587, so production
+    # mail goes through the Brevo HTTPS API, not SMTP.

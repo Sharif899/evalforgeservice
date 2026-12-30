@@ -37,6 +37,7 @@ def health(state: AppState = Depends(get_state)):
         judge_enabled=state.judge_service.available(),
         judge_remaining_today=judge["remaining"],
         queued_runs=queued,
+        mail_configured=state.settings.mail_enabled(),
     )
 
 
