@@ -109,6 +109,29 @@ class Settings:
     log_level: str = field(default_factory=lambda: os.environ.get("LOG_LEVEL", "INFO"))
     pdf_font_path: str = field(default_factory=lambda: os.environ.get("EVALFORGE_PDF_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
     webhook_timeout_seconds: float = field(default_factory=lambda: _float_env("WEBHOOK_TIMEOUT_SECONDS", 10.0))
+
+    def __post_init__(self) -> None:
+        # Operator dashboards invite paste whitespace around keys and
+        # sender values. A single stray space or newline turns a valid
+        # Mailjet or Brevo credential into a provider 401, so mail
+        # settings are stripped once here, for env values and for
+        # direct overrides alike. Whitespace only values become empty
+        # and therefore honestly unconfigured.
+        for name in (
+            "smtp_host",
+            "smtp_username",
+            "smtp_password",
+            "smtp_from",
+            "brevo_api_key",
+            "mailjet_api_key",
+            "mailjet_secret_key",
+            "mail_from",
+            "mail_from_name",
+        ):
+            value = getattr(self, name)
+            if isinstance(value, str):
+                setattr(self, name, value.strip())
+
     def mail_from_address(self) -> str:
         return (self.mail_from or self.smtp_from).strip()
 
