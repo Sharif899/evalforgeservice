@@ -127,6 +127,7 @@ caption {{ text-align: left; font-weight: 600; margin-bottom: 0.5em; }}
 <tbody>
 {body_rows}</tbody></table>
 </div>
-<nav aria-label="Leaderboard formats and related pages"><p><a href="/leaderboard">JSON leaderboard</a> | <a href="/leaderboard.md">Markdown</a> | <a href="/calibration/workbench">Judge calibration workbench</a> | <a href="/suites">Suites</a> | <a href="/docs">API docs</a> | <a href="/health">Health</a></p></nav>
+<nav aria-label="Leaderboard formats and related pages"><p><a href="/dashboard">Dashboard</a> | <a href="/plans">Pricing</a> | <a href="/leaderboard">JSON leaderboard</a> | <a href="/leaderboard.md">Markdown</a> | <a href="/calibration/workbench">Judge calibration workbench</a> | <a href="/suites">Suites</a> | <a href="/docs">API docs</a> | <a href="/health">Health</a></p></nav>
+<footer><nav aria-label="Legal and contact pages"><p><a href="/terms">Terms</a> | <a href="/privacy">Privacy</a> | <a href="/refund">Refunds</a> | <a href="/contact">Contact</a> | <a href="/plans">Pricing</a></p></nav></footer>
 </main>
 </body></html>"""

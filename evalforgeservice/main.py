@@ -24,6 +24,7 @@ from .api import (
     routes_admin,
     routes_dashboard,
     routes_commercial,
+    routes_legal,
     routes_leaderboard,
     routes_public,
     routes_review,
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_commercial.router)
     app.include_router(routes_accounts.router)
     app.include_router(routes_dashboard.router)
+    app.include_router(routes_legal.router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
