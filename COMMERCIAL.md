@@ -21,7 +21,7 @@ worker with job records, BYOK model keys Fernet encrypted and wiped
 after the run, blind review and calibration endpoints, public
 leaderboard, audit endpoints. Live health on 30 December 2026:
 status ok, Postgres, worker running, judge enabled. Test count rerun
-30 December 2026 after the private run slice: 206 passed, 1 skipped.
+30 December 2026 after the private run slice: 214 passed, 1 skipped.
 
 ## Relationship between the repositories
 
@@ -120,3 +120,7 @@ the API states billing is disabled.
 ## SaaS slice 30 December 2026
 
 Accounts, sessions, organisations, RBAC, self service keys, dashboard charts and history, usage, compare, reports and org audit are implemented and tested. Billing remains disabled with no fake checkout until a provider and Nigeria payout route are approved.
+
+## Commercial operations update
+
+Email verification, password reset, organisation invitations, signed webhooks with durable retries, branded Unicode PDF reports, structured JSON logging, a bounded load checker and backup restore drills are implemented and tested. SMTP must be configured by the operator; without it the API reports mail not sent. Billing remains disabled until provider, tax and Nigeria payout approval. See OPERATIONS.md.

@@ -5,3 +5,4 @@ sqlalchemy==2.0.36
 cryptography==43.0.3
 psycopg[binary]==3.2.4
 pytest==8.3.4
+fpdf2==2.8.3

@@ -16,8 +16,7 @@ failed, so the partial record stays honest.
 
 from __future__ import annotations
 
-import threading
-import time
+import logging,threading,time
 
 from sqlalchemy.orm import Session
 
@@ -32,9 +31,11 @@ from . import quotas
 from .judge import JudgeQuotaExhausted, JudgeService
 from .security import KeyVault
 from .services.store_access import get_store
+from .services.webhooks import deliver_due,enqueue_run_event
 from .taskstore import load_service_tasks
 
 MAX_ATTEMPTS = 3
+log=logging.getLogger("evalforge.worker")
 
 
 class Worker:
@@ -70,16 +71,17 @@ class Worker:
         while not self.stop_event.is_set():
             try:
                 self.recover_stale_jobs()
+                with self.database.session() as session: deliver_due(session,self.vault,self.settings,limit=20)
                 claimed = self.claim_one()
             except Exception:
-                claimed = None
+                log.exception("worker_claim_failed",extra={"event":"worker_claim_failed"}); claimed = None
             if claimed is None:
                 self.stop_event.wait(self.settings.worker_poll_seconds)
                 continue
             try:
                 self.process_job(claimed)
             except Exception:
-                continue
+                log.exception("worker_job_failed",extra={"event":"worker_job_failed"}); continue
 
     def recover_stale_jobs(self) -> None:
         """Re-queue jobs whose worker lease has expired.
@@ -278,6 +280,12 @@ class Worker:
             return
         self._finish_done(run_id, job["id"])
 
+    def _notify(self,run_id,event):
+        try:
+            with self.database.session() as session:
+                run=session.get(Run,run_id)
+                if run: enqueue_run_event(session,run,event)
+        except Exception: log.exception("webhook_enqueue_failed",extra={"event":"webhook_enqueue_failed","run_id":run_id})
     def _release_judge(self, run_id: str) -> None:
         with self.database.session() as session:
             run = session.get(Run, run_id)
@@ -290,6 +298,7 @@ class Worker:
         store.wipe_byok_key(run_id)
         with self.database.session() as session:
             self._mark_job(session, job_id, "done")
+        self._notify(run_id,"run.finished")
 
     def _finish_failed(self, run_id: str, job_id: int, reason: str) -> None:
         self._release_judge(run_id)
@@ -298,6 +307,7 @@ class Worker:
         store.wipe_byok_key(run_id)
         with self.database.session() as session:
             self._mark_job(session, job_id, "failed", reason)
+        self._notify(run_id,"run.failed")
 
     def _finish_interrupted(self, run_id: str, job_id: int,
                             reason: str) -> None:
@@ -316,6 +326,7 @@ class Worker:
                 session.commit()
             self._mark_job(session, job_id, "done")
         store.wipe_byok_key(run_id)
+        self._notify(run_id,"run.interrupted")
         store.audit(
             run_id, "gate",
             f"{verdict.as_text()} (partial): mean={verdict.mean_combined} "

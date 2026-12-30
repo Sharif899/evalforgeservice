@@ -94,6 +94,18 @@ class Settings:
     worker_name: str = field(
         default_factory=lambda: os.environ.get("WORKER_NAME", "inprocess")
     )
+    public_base_url: str = field(default_factory=lambda: os.environ.get("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/"))
+    smtp_host: str = field(default_factory=lambda: os.environ.get("SMTP_HOST", ""))
+    smtp_port: int = field(default_factory=lambda: _int_env("SMTP_PORT", 587))
+    smtp_username: str = field(default_factory=lambda: os.environ.get("SMTP_USERNAME", ""))
+    smtp_password: str = field(default_factory=lambda: os.environ.get("SMTP_PASSWORD", ""))
+    smtp_from: str = field(default_factory=lambda: os.environ.get("SMTP_FROM", ""))
+    smtp_starttls: bool = field(default_factory=lambda: _bool_env("SMTP_STARTTLS", True))
+    log_level: str = field(default_factory=lambda: os.environ.get("LOG_LEVEL", "INFO"))
+    pdf_font_path: str = field(default_factory=lambda: os.environ.get("EVALFORGE_PDF_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
+    webhook_timeout_seconds: float = field(default_factory=lambda: _float_env("WEBHOOK_TIMEOUT_SECONDS", 10.0))
+    def mail_enabled(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
 
     def judge_enabled(self) -> bool:
         """True when at least one judge key is available."""

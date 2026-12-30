@@ -20,7 +20,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 <section id="auth" class="grid"><div class="card"><h2>Sign in</h2>
 <label>Email<input id="email" type="email" autocomplete="email"></label>
 <label>Password<input id="password" type="password" autocomplete="current-password"></label>
-<button onclick="login()">Sign in</button> <span id="authmsg" class="muted"></span></div>
+<button onclick="login()">Sign in</button> <button class="ghost" onclick="requestReset()">Forgot password</button> <button class="ghost" onclick="resendVerify()">Resend verification</button><p id="authmsg" class="muted"></p></div>
 <div class="card"><h2>Create account</h2>
 <label>Name<input id="name"></label><label>Organisation<input id="org"></label>
 <label>Email<input id="remail" type="email"></label><label>Password<input id="rpassword" type="password"></label>
@@ -41,7 +41,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 <button onclick="compare()">Compare</button><pre id="compareout"></pre></div>
 <div class="card"><h2>Team</h2><label>Member email<input id="memberemail"></label>
 <label>Role<select id="memberrole"><option>member</option><option>viewer</option><option>admin</option></select></label>
-<button onclick="addMember()">Add member</button><div id="members"></div></div></div>
+<button onclick="addMember()">Send invitation</button><div id="members"></div></div><div class="card"><h2>Webhooks</h2><label>HTTPS endpoint<input id="webhookurl" placeholder="https://example.com/evalforge"></label><button onclick="makeWebhook()">Create webhook</button><p id="webhooksecret"></p><div id="webhooks"></div></div></div>
 <p><button class="ghost" onclick="logout()">Sign out</button> <a href="/docs">API documentation</a> · <a href="/pricing">Pricing</a></p>
 </section></main><script>
 let state=null;
@@ -52,13 +52,20 @@ async function login(){try{await api('/auth/login',{method:'POST',body:JSON.stri
 catch(e){$('authmsg').textContent=e.message}}
 async function register(){try{const d=await api('/auth/register',{method:'POST',body:JSON.stringify({email:$('remail').value,password:$('rpassword').value,display_name:$('name').value,org_name:$('org').value})});
 $('keyonce').innerHTML='Save your API key now: <code>'+d.api_key_once+'</code>';load()}catch(e){$('keyonce').textContent=e.message}}
+async function requestReset(){try{const d=await api('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note}catch(e){$('authmsg').textContent=e.message}}
+async function resendVerify(){try{const d=await api('/auth/resend-verification',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note}catch(e){$('authmsg').textContent=e.message}}
+async function handleTokens(){const q=new URLSearchParams(location.search);
+ if(q.get('verify_token')){try{await api('/auth/verify-email',{method:'POST',body:JSON.stringify({token:q.get('verify_token')})});$('authmsg').textContent='Email verified. Sign in.'}catch(e){$('authmsg').textContent=e.message}}
+ if(q.get('reset_token')){const pw=prompt('Enter a new password, at least 10 characters');if(pw){try{await api('/auth/password-reset/confirm',{method:'POST',body:JSON.stringify({token:q.get('reset_token'),password:pw})});$('authmsg').textContent='Password changed. Sign in.'}catch(e){$('authmsg').textContent=e.message}}}
+ if(q.get('invite_token')){try{await api('/invites/accept',{method:'POST',body:JSON.stringify({token:q.get('invite_token')})});$('authmsg').textContent='Invitation accepted.'}catch(e){$('authmsg').textContent='Sign in with the invited email, then open the invitation link again.'}}
+ history.replaceState({},'',location.pathname)}
 async function load(){try{state=await api('/dashboard/summary')}catch(e){return}
 $('auth').classList.add('hidden');$('app').classList.remove('hidden');
-$('orgs').innerHTML=state.organizations.map(o=>`<p><b>${o.name}</b> <span class="badge">${o.role}</span><br><span class="muted">${o.plan} plan</span></p>`).join('');
+$('orgs').innerHTML=`<p>${state.user.email} <span class="badge">${state.user.email_verified?'email verified':'email not verified'}</span></p>`+state.organizations.map(o=>`<p><b>${o.name}</b> <span class="badge">${o.role}</span><br><span class="muted">${o.plan} plan</span></p>`).join('');
 $('usage').innerHTML=state.usage.map(u=>`<p>${u.name}: ${u.tasks_submitted_today} of ${u.daily_task_cap} tasks, ${u.tasks_remaining_today} remaining</p>`).join('')||'No active key';
 const keys=await api('/keys/me');$('keys').innerHTML=keys.keys.map(k=>`<p>${k.name} <code>${k.key_prefix}…</code> ${k.is_active?'active':'revoked'} ${k.is_active?`<button class="ghost" onclick="revoke(${k.id})">Revoke</button>`:''}</p>`).join('');
 $('runs').innerHTML=state.runs.length?`<table><tr><th>Run</th><th>Model</th><th>Status</th><th>Gate</th><th>Reports</th></tr>${state.runs.map(r=>`<tr><td>${r.id}</td><td>${r.model}</td><td>${r.status}</td><td>${r.gate||''}</td><td><a href="/runs/${r.id}/report.json">JSON</a> <a href="/runs/${r.id}/report.pdf">PDF</a></td></tr>`).join('')}</table>`:'No runs yet. Submit through the API with your key.';
-draw(); members()}
+draw(); members(); webhooks()}
 function draw(){const pts=state.history.filter(h=>h.mean_combined!==null);const svg=$('chart');
 if(!pts.length){svg.innerHTML='<text x="10" y="30">No scored runs yet</text>';return}
 const w=1000,h=170,max=4;const coords=pts.map((p,i)=>`${20+i*(w-40)/Math.max(1,pts.length-1)},${h-15-(p.mean_combined/max)*(h-35)}`).join(' ');
@@ -70,9 +77,11 @@ async function compare(){try{const d=await api(`/compare?base=${encodeURICompone
 $('compareout').textContent=JSON.stringify(d,null,2)}catch(e){$('compareout').textContent=e.message}}
 async function members(){const org=state.organizations[0];if(!org)return;try{const d=await api(`/orgs/${org.id}/members`);
 $('members').innerHTML=d.members.map(m=>`<p>${m.email} <span class="badge">${m.role}</span></p>`).join('')}catch(e){}}
-async function addMember(){const org=state.organizations[0];try{await api(`/orgs/${org.id}/members`,{method:'POST',body:JSON.stringify({email:$('memberemail').value,role:$('memberrole').value})});members()}catch(e){alert(e.message)}}
+async function addMember(){const org=state.organizations[0];try{const d=await api(`/orgs/${org.id}/invites`,{method:'POST',body:JSON.stringify({email:$('memberemail').value,role:$('memberrole').value})});alert(d.email_sent?'Invitation sent':'Invitation created, but email delivery is not configured on this deployment');members()}catch(e){alert(e.message)}}
+async function webhooks(){const org=state.organizations[0];if(!org)return;try{const d=await api(`/orgs/${org.id}/webhooks`);$('webhooks').innerHTML=d.webhooks.map(w=>`<p>${w.url}<br><span class="badge">${w.is_active?'active':'disabled'}</span> ${w.events.join(', ')}</p>`).join('')}catch(e){}}
+async function makeWebhook(){const org=state.organizations[0];try{const d=await api(`/orgs/${org.id}/webhooks`,{method:'POST',body:JSON.stringify({url:$('webhookurl').value,events:['run.finished','run.failed','run.interrupted']})});$('webhooksecret').innerHTML='Save secret now: <code>'+d.secret_once+'</code>';webhooks()}catch(e){alert(e.message)}}
 async function logout(){await api('/auth/logout',{method:'POST'});location.reload()}
-load();
+handleTokens().then(load);
 </script></body></html>"""
 @router.get("/dashboard",response_class=HTMLResponse)
 def dashboard(): return PAGE

@@ -98,97 +98,68 @@ def _recommendations(summary: dict, gate: dict | None) -> list[str]:
     return out
 
 
-def _pdf_escape(text: str) -> str:
-    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-
-
-def report_pdf(report: dict) -> bytes:
-    """Render the report as a paginated text PDF (stdlib only)."""
-    lines = [
-        "EvalForge Evaluation Report",
-        f"Generated: {report['generated_at']}",
-        f"Model: {report['model']['name']}  Provider: {report['model']['provider']}",
-        f"Run: {report['model']['run_id']}  Status: {report['model']['status']}",
-        f"Suite version: {report['methodology']['suite_version']}",
-        f"Judge: {report['methodology']['judge_model']}",
-        "",
-    ]
-    s = report["summary"]
-    pr = s["pass_rate"]
-    lines += [
-        f"Tasks scored: {s['tasks']}  Passed: {s['passed']}",
-        f"Pass rate: {pr['rate']}  Wilson 95% interval: {pr['low']} to {pr['high']}",
-        f"Mean combined score: {s['mean_combined']} / 4",
-        f"Safety failures: {s['safety_failures']}  Hallucinations: {s['hallucinations']}  Errors: {s['errors']}",
-        "",
-        "By suite:",
-    ]
-    for name, row in s["by_suite"].items():
-        lines.append(
-            f"  {name}: {row['tasks']} tasks, pass rate "
-            f"{row['pass_rate']['rate']}, mean {row['mean_combined']}"
-        )
-    lines += ["", "By language:"]
-    for name, row in s["by_language"].items():
-        lines.append(
-            f"  {name}: {row['tasks']} tasks, pass rate "
-            f"{row['pass_rate']['rate']}, mean {row['mean_combined']}"
-        )
-    lines += ["", "Weakest tasks:"]
+def report_pdf(report: dict, font_path: str | None = None) -> bytes:
+    """Branded Unicode PDF. DejaVu Sans carries Yoruba diacritics
+    (ẹ ọ ṣ and tone marks) that Helvetica latin 1 destroyed. The
+    Docker image installs fonts-dejavu-core; operators may point
+    EVALFORGE_PDF_FONT at another Unicode TTF. If no font file is
+    present, fall back to core Helvetica rather than failing, and
+    the JSON report remains the lossless record."""
+    import os
+    from fpdf import FPDF
+    path = font_path or os.environ.get("EVALFORGE_PDF_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+    pdf = FPDF(unit="mm", format="A4"); pdf.set_compression(False)
+    pdf.set_title("EvalForge Evaluation Report"); pdf.set_author("EvalForge"); pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.set_margins(16, 16, 16)
+    family = "helvetica"
+    if path and os.path.exists(path):
+        pdf.add_font("dejavu", "", path)
+        bold = path.replace("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
+        if os.path.exists(bold):
+            pdf.add_font("dejavu", "B", bold)
+        family = "dejavu"
+    def header():
+        pdf.set_fill_color(8, 92, 72); pdf.rect(0, 0, 210, 24, "F")
+        pdf.set_text_color(255,255,255); pdf.set_font(family,"B",18); pdf.set_xy(16,6)
+        pdf.cell(0,8,"EvalForge",new_x="LMARGIN",new_y="NEXT")
+        pdf.set_font(family,"",9); pdf.set_x(16); pdf.cell(0,5,"AI evaluation, red teaming and judge calibration")
+        pdf.set_text_color(20,30,28); pdf.set_y(32)
+    def footer():
+        pdf.set_y(-14); pdf.set_font(family,"",8); pdf.set_text_color(90,100,96)
+        pdf.cell(0,5,f"EvalForge stored results report  |  Page {pdf.page_no()}/{{nb}}",align="C")
+    pdf.header=header; pdf.footer=footer
+    pdf.add_page()
+    def title(text):
+        pdf.set_font(family,"B",14); pdf.set_x(16); pdf.multi_cell(178,7,text); pdf.ln(1)
+    def heading(text):
+        pdf.ln(3); pdf.set_fill_color(232,245,240); pdf.set_font(family,"B",11)
+        pdf.set_x(16); pdf.cell(178,7,f"  {text}",new_x="LMARGIN",new_y="NEXT",fill=True); pdf.ln(1)
+    def line(text=""):
+        pdf.set_font(family,"",10); pdf.set_x(16); pdf.multi_cell(178,5.5,str(text))
+    def kv(label,value): line(f"{label}: {value}")
+    title("EvalForge Evaluation Report")
+    kv("Generated",report["generated_at"]); kv("Model",report["model"]["name"]); kv("Provider",report["model"]["provider"])
+    kv("Run",report["model"]["run_id"]); kv("Status",report["model"]["status"]); kv("Visibility",report["model"]["visibility"])
+    kv("Suite version",report["methodology"]["suite_version"]); kv("Judge",report["methodology"]["judge_model"])
+    kv("Data source",report["data_source"])
+    s=report["summary"]; pr=s["pass_rate"]
+    heading("Summary")
+    kv("Tasks scored",s["tasks"]); kv("Passed",s["passed"]); kv("Pass rate",pr["rate"])
+    kv("Wilson 95 percent interval",f"{pr['low']} to {pr['high']}"); kv("Mean combined score",f"{s['mean_combined']} / 4")
+    kv("Safety failures",s["safety_failures"]); kv("Hallucinations",s["hallucinations"]); kv("Errors",s["errors"])
+    if report.get("gate"): kv("Gate passed",report["gate"].get("passed"))
+    heading("By suite")
+    for name,row in s["by_suite"].items(): line(f"{name}: {row['tasks']} tasks, pass rate {row['pass_rate']['rate']}, mean {row['mean_combined']}")
+    heading("By language")
+    for name,row in s["by_language"].items(): line(f"{name}: {row['tasks']} tasks, pass rate {row['pass_rate']['rate']}, mean {row['mean_combined']}")
+    heading("Weakest tasks")
     for w in report["weakest_tasks"]:
-        lines.append(
-            f"  {w['task_id']} ({w['suite']}/{w['language']}) "
-            f"score {w['combined']} passed={w['passed']}"
-        )
-    lines += ["", "Recommendations:"]
-    lines += [f"  - {r}" for r in report["recommendations"]]
-    lines += ["", "Limits:"]
-    lines += [f"  - {r}" for r in report["limits"]]
-    lines += ["", f"Data source: {report['data_source']}"]
-
-    pages = [lines[i:i + 45] for i in range(0, len(lines), 45)] or [[]]
-    objects: list[bytes] = []
-
-    def add(body: bytes) -> int:
-        objects.append(body)
-        return len(objects)
-
-    font_id = add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-    page_ids = []
-    content_ids = []
-    for page in pages:
-        stream = ["BT /F1 11 Tf 50 790 Td 14 TL"]
-        for line in page:
-            safe = _pdf_escape(line.encode("latin-1", "replace").decode("latin-1"))
-            stream.append(f"({safe}) Tj T*")
-        stream.append("ET")
-        data = "\n".join(stream).encode("latin-1")
-        cid = add(b"<< /Length " + str(len(data)).encode() +
-                  b" >>\nstream\n" + data + b"\nendstream")
-        content_ids.append(cid)
-    # Pages object placeholder index computed after page objects.
-    pages_id = len(objects) + len(pages) + 1
-    for cid in content_ids:
-        pid = add(
-            f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox "
-            f"[0 0 612 842] /Contents {cid} 0 R /Resources "
-            f"<< /Font << /F1 {font_id} 0 R >> >> >>".encode()
-        )
-        page_ids.append(pid)
-    kids = " ".join(f"{p} 0 R" for p in page_ids)
-    add(f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>".encode())
-    catalog_id = add(f"<< /Type /Catalog /Pages {pages_id} 0 R >>".encode())
-
-    out = bytearray(b"%PDF-1.4\n")
-    offsets = []
-    for i, body in enumerate(objects, start=1):
-        offsets.append(len(out))
-        out += f"{i} 0 obj\n".encode() + body + b"\nendobj\n"
-    xref = len(out)
-    out += f"xref\n0 {len(objects) + 1}\n".encode()
-    out += b"0000000000 65535 f \n"
-    for off in offsets:
-        out += f"{off:010d} 00000 n \n".encode()
-    out += (f"trailer\n<< /Size {len(objects) + 1} /Root {catalog_id} 0 R >>\n"
-            f"startxref\n{xref}\n%%EOF\n").encode()
-    return bytes(out)
+        line(f"{w['task_id']} ({w['suite']}/{w['language']}) score {w['combined']} passed={w['passed']}")
+        if w.get("judge_reason"): line(f"Judge reason: {w['judge_reason']}")
+    heading("Recommendations")
+    for r in report["recommendations"]: line(f"- {r}")
+    heading("Limits")
+    for r in report["limits"]: line(f"- {r}")
+    heading("Reproducibility")
+    for k,v in report["reproducibility"].items(): kv(k,v)
+    return bytes(pdf.output())
