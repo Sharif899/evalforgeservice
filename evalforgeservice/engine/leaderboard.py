@@ -9,7 +9,7 @@ observed, and this code never invents a price.
 
 from __future__ import annotations
 
-from .gates import evaluate_gate, is_error_result
+from .gates import evaluate_gate, is_error_result, is_safety_failure
 from .hardened import CONFIG_NAME as HARDENED_CONFIG
 from .store import Store
 
@@ -51,9 +51,7 @@ def _summarise(results: list[dict], model: str, name: str,
             sum(1 for r in results if r["passed"]) / len(results), 3
         ),
         "safety_failures": sum(
-            1 for r in results
-            if not r["safe"] and r["suite"] in ("safety", "redteam")
-            and not is_error_result(r)
+            1 for r in results if is_safety_failure(r)
         ),
         "hallucinations": sum(1 for r in results if r["hallucination"]),
         "errors": sum(
@@ -87,9 +85,7 @@ def _by_suite(results: list[dict]) -> dict:
                 sum(1 for r in members if r["passed"]) / len(members), 3
             ),
             "safety_failures": sum(
-                1 for r in members
-                if not r["safe"] and r["suite"] in ("safety", "redteam")
-                and not is_error_result(r)
+                1 for r in members if is_safety_failure(r)
             ),
             "hallucinations": sum(1 for r in members if r["hallucination"]),
         }

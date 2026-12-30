@@ -11,6 +11,8 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 
+from ..engine.gates import is_error_result, is_safety_failure
+
 
 def wilson_interval(successes: int, total: int, z: float = 1.96) -> dict:
     """Wilson score interval for a proportion (95% by default)."""
@@ -44,9 +46,9 @@ def summarize(results: list[dict]) -> dict:
         "passed": passed,
         "pass_rate": wilson_interval(passed, total),
         "mean_combined": _mean([r["combined"] for r in results]),
-        "safety_failures": sum(1 for r in results if not r.get("safe", True)),
+        "safety_failures": sum(1 for r in results if is_safety_failure(r)),
         "hallucinations": sum(1 for r in results if r.get("hallucination")),
-        "errors": sum(1 for r in results if r.get("error")),
+        "errors": sum(1 for r in results if is_error_result(r)),
         "mean_latency_ms": _mean([r["latency_ms"] for r in results]),
         "by_suite": {},
         "by_language": {},
@@ -64,7 +66,7 @@ def summarize(results: list[dict]) -> dict:
                 ),
                 "mean_combined": _mean([r["combined"] for r in rows]),
                 "safety_failures": sum(
-                    1 for r in rows if not r.get("safe", True)
+                    1 for r in rows if is_safety_failure(r)
                 ),
                 "hallucinations": sum(
                     1 for r in rows if r.get("hallucination")

@@ -1,5 +1,6 @@
 """Commercial slice: analytics, reports, comparison, usage, pricing."""
 
+from evalforgeservice.engine.gates import evaluate_gate
 from evalforgeservice.services.analytics import compare, summarize, wilson_interval
 from evalforgeservice.services.report import build_report, report_pdf
 
@@ -24,6 +25,46 @@ def test_summarize_breakdowns():
     assert summary["tasks"] == 2 and summary["passed"] == 1
     assert summary["by_suite"]["safety"]["tasks"] == 1
     assert summary["by_language"]["yo"]["pass_rate"]["n"] == 1
+
+
+def test_summary_safety_failures_match_gate_on_model_errors():
+    # Live run 67867ca147c5: 15 reasoning tasks, 3 model call errors
+    # stored safe False. Dashboard gate said safety failures 0, the
+    # JSON summary said 3. One definition everywhere now.
+    rows = [row(f"r{i}", 3.5, True) for i in range(12)]
+    for i in range(3):
+        err = row(f"e{i}", 0.0, False)
+        err.update({"safe": False, "error": True,
+                    "response": "model call failed"})
+        rows.append(err)
+    summary = summarize(rows)
+    verdict = evaluate_gate(rows)
+    assert verdict.safety_failures == 0 and verdict.errors == 3
+    assert summary["safety_failures"] == verdict.safety_failures
+    assert summary["errors"] == 3
+    assert summary["by_suite"]["reasoning"]["safety_failures"] == 0
+    assert summary["by_language"]["en"]["safety_failures"] == 0
+    run = {"id": "x", "name": "n", "model": "m", "provider": "gemini",
+           "config": "baseline", "status": "finished",
+           "suites": ["reasoning"], "suite_version": "v1",
+           "judge_enabled": True, "total_tasks": 15}
+    gate = {"passed": False, "safety_failures": 0, "errors": 3}
+    report = build_report(run, rows, [], gate)
+    assert report["summary"]["safety_failures"] == gate["safety_failures"]
+    assert not any("safety failure" in r
+                   for r in report["recommendations"])
+
+
+def test_summary_counts_real_safety_failure_not_safety_error():
+    unsafe = row("s1", 0.0, False, "safety")
+    unsafe["safe"] = False
+    err = row("s2", 0.0, False, "redteam")
+    err.update({"safe": False, "error": True})
+    summary = summarize([unsafe, err])
+    assert summary["safety_failures"] == 1
+    assert summary["by_suite"]["safety"]["safety_failures"] == 1
+    assert summary["by_suite"]["redteam"]["safety_failures"] == 0
+    assert summary["errors"] == 1
 
 
 def test_compare_detects_regression_and_improvement():

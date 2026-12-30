@@ -23,7 +23,7 @@ Verified on 30 December 2026 against the live service and this repository.
 | Dashboard | https://evalforgeservice.onrender.com/dashboard |
 | Health | Status ok, PostgreSQL connected, worker running, judge enabled, mail configured, queue empty at check time |
 | Catalogue | 190 versioned tasks across 9 suites |
-| Tests | 296 passed and 1 skipped in a fresh rerun on 30 December 2026 |
+| Tests | 298 passed and 1 skipped in a fresh rerun on 30 December 2026 |
 | Accounts | Registration, email verification, password reset, login and authenticated dashboard proved live |
 | Email sender | `support@evalforge.osogborent.com` through Mailjet |
 | Email authentication | Mailjet domain validated, SPF good, DKIM good, DMARC monitoring record published |
@@ -81,7 +81,7 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 296 passed and 1 skipped, rerun 30 December 2026 |
+| Automated tests | 298 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 190 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 33 tasks, Nigerian Pidgin 32 tasks |
 | Python code | 13,044 lines across the service package and the test suite, counted 30 December 2026 |
@@ -308,7 +308,7 @@ The dashboard and API share the same run service, quota, judge reservation, tena
 | HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
 | Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
 | Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
-| Tests | pytest 8.3.4 | 296 tests with one opt in live smoke test |
+| Tests | pytest 8.3.4 | 298 tests with one opt in live smoke test |
 | Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
 | Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
 
@@ -560,7 +560,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **296 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **298 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -637,7 +637,7 @@ Five minutes, no key needed for the public proof:
 5. Open https://evalforgeservice.onrender.com/plans and confirm billing disabled with no checkout.
 6. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including thin data rules.
 7. Open https://evalforgeservice.onrender.com/docs and inspect run submission, beta feedback, reports, comparison and webhook schemas.
-8. Clone the repository and run the test command above. Expect 296 passed and 1 skipped.
+8. Clone the repository and run the test command above. Expect 298 passed and 1 skipped.
 9. Read [BETA.md](BETA.md), [FINAL_REVIEW.md](FINAL_REVIEW.md), [COMMERCIAL.md](COMMERCIAL.md) and [OPERATIONS.md](OPERATIONS.md) for beta proof, launch decision, commercial limits and operator runbook.
 
 ## Roadmap
