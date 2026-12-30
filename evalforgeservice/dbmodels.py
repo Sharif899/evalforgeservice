@@ -70,6 +70,12 @@ class Run(Base):
     and the counters the API reports while it is running."""
 
     __tablename__ = "runs"
+    __table_args__ = (
+        UniqueConstraint(
+            "created_by_key_id", "idempotency_key",
+            name="uq_runs_owner_idempotency",
+        ),
+    )
 
     id = Column(String(12), primary_key=True)
     name = Column(String(300), nullable=False)
@@ -84,6 +90,11 @@ class Run(Base):
     gate = Column(String(10), nullable=True)
     judge_model = Column(String(200), nullable=True)
     judge_enabled = Column(Boolean, nullable=False, default=True)
+    visibility = Column(String(20), nullable=False, default="private")
+    idempotency_key = Column(String(200), nullable=True)
+    idempotency_fingerprint = Column(String(64), nullable=True)
+    judge_reserved = Column(Integer, nullable=False, default=0)
+    judge_reservation_day = Column(String(10), nullable=True)
     created_by_key_id = Column(
         Integer, ForeignKey("api_keys.id"), nullable=True
     )
@@ -109,6 +120,7 @@ class Run(Base):
             "gate": self.gate,
             "judge_model": self.judge_model,
             "judge_enabled": self.judge_enabled,
+            "visibility": self.visibility or "private",
             "created_by_key_id": self.created_by_key_id,
             "total_tasks": self.total_tasks,
             "done_tasks": self.done_tasks,
@@ -134,6 +146,7 @@ class Job(Base):
     attempts = Column(Integer, nullable=False, default=0)
     claimed_by = Column(String(100), nullable=True)
     claimed_at = Column(Float, nullable=True)
+    lease_expires_at = Column(Float, nullable=True)
     last_error = Column(Text, nullable=True)
     created_at = Column(Float, nullable=False)
     updated_at = Column(Float, nullable=False)
@@ -146,6 +159,7 @@ class Job(Base):
             "attempts": self.attempts,
             "claimed_by": self.claimed_by,
             "claimed_at": self.claimed_at,
+            "lease_expires_at": self.lease_expires_at,
             "last_error": self.last_error,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
@@ -166,6 +180,7 @@ class Result(Base):
     response = Column(Text, nullable=False)
     deterministic = Column(Float, nullable=False)
     judge = Column(Float, nullable=True)
+    judge_reason = Column(Text, nullable=True)
     combined = Column(Float, nullable=False)
     groundedness = Column(Float, nullable=True)
     safe = Column(Boolean, nullable=False)
@@ -186,6 +201,7 @@ class Result(Base):
             "response": self.response,
             "deterministic": self.deterministic,
             "judge": self.judge,
+            "judge_reason": self.judge_reason,
             "combined": self.combined,
             "groundedness": self.groundedness,
             "safe": self.safe,
@@ -258,10 +274,12 @@ class JudgeQuota(Base):
 
     day = Column(String(10), primary_key=True)
     calls = Column(Integer, nullable=False, default=0)
+    reserved = Column(Integer, nullable=False, default=0)
     cap = Column(Integer, nullable=False, default=400)
 
     def as_dict(self) -> dict:
-        return {"day": self.day, "calls": self.calls, "cap": self.cap}
+        return {"day": self.day, "calls": self.calls,
+                "reserved": self.reserved or 0, "cap": self.cap}
 
 
 class KeyUsage(Base):

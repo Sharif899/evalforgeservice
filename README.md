@@ -8,7 +8,7 @@
 
 **Hosted LLM evaluation with blind human review and judge calibration, running entirely on free tiers.**
 
-Anyone with an API key can submit a model for evaluation against 180 versioned tasks. The service queues the run in the database, scores every answer with a deterministic rubric plus an LLM judge, checks the result against a release gate, and publishes it on a public leaderboard. Blind human review is built in, blind grades feed a judge calibration workbench, and every run, score, review and audit event is stored.
+Anyone with an API key can submit a model for evaluation against 180 versioned tasks. The service queues the run in the database, scores every answer with a deterministic rubric plus an LLM judge, checks the result against a release gate. Runs are private to the submitting key by default; only an explicit public opt in publishes a run on the public leaderboard. Blind human review is built in, blind grades feed a judge calibration workbench, and every run, score, review and audit event is stored.
 
 ## Try It In One Minute
 
@@ -24,10 +24,10 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 185 passed and 1 skipped, rerun 30 December 2026 |
+| Automated tests | 203 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 180 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 28 tasks, Nigerian Pidgin 27 tasks |
-| Python code | 8,441 lines across the service package and the test suite |
+| Python code | 9,645 lines across the service package and the test suite |
 | Live service | https://evalforgeservice.onrender.com |
 | Database | Neon free tier since 28 December 2026, named in `render.yaml` |
 | Paid services | None in the design |
@@ -103,11 +103,15 @@ Submitters bring their own model key per run, so the operator never pays for str
 
 ### Service
 
-- Public endpoints for health, suites, tasks, models, leaderboard boards and calibration, with no key needed.
+- Public endpoints for health, suites, tasks, models, public leaderboard boards, pricing and public run calibration, with no key needed.
+- Owner scoped private runs by default, with public leaderboard opt in per run. Private runs return 404 to everyone except the submitting key and admins, and never appear on boards or in global calibration.
+- Idempotent submission with an Idempotency Key header, per key submission rate limiting, and bounded input sizes with unknown fields rejected.
+- Judge model allowlist, whole run judge reservation at submission, and the judge rationale stored with every result.
+- JSON and PDF run reports, paired run comparison, own key usage metering, and honest pricing with billing disabled. No fake checkout.
 - Submitter API keys, hashed in the database, plus one admin key for the operator.
 - Async job queue backed by the database. The worker claims the oldest queued job in one atomic update, so two workers never take the same job.
-- Restart recovery: claimed or running jobs are requeued and the runner skips tasks that already have a result, so a run is never lost and never scored twice. After three attempts a job gives up and the run is marked failed with the error recorded.
-- Per key daily task caps and a global judge quota guard. A run is refused at submission with a plain 429 when the remaining daily judge quota is smaller than the run.
+- Worker lease with heartbeat: a claimed job carries a lease expiry, the worker renews it while running, and only an expired lease is requeued. The runner skips tasks that already have a result, so a run is never lost and never scored twice. After three attempts a job gives up and the run is marked failed with the error recorded.
+- Per key daily task caps, submission rate limits, and a global judge quota guard. Judge calls for a whole run are reserved atomically at submission and released unused at a terminal state, so queued runs cannot oversubscribe the day.
 - Leaderboard views per model, per run, hardened comparison, per model detail and a Markdown board.
 - Admin endpoints for keys, quota, statistics, gate history, jobs and audit events.
 - A thin Python client in `evalforgeservice/client.py`, plus command line scripts and runnable examples.
@@ -129,7 +133,7 @@ Phase 3 numbers for the harness, kept as reference: Gemini 3.07 mean with 66.1 p
 3. The service checks the per key daily cap and the remaining judge quota before accepting. The submitter model key is Fernet encrypted into the run row.
 4. The run and its job are stored. The worker claims the job atomically and evaluates tasks with bounded concurrency.
 5. Each answer gets a rubric score and, when the judge is enabled, a judge score. Results are stored as they land.
-6. When the run finishes, the gate verdict is computed from the stored results and the run appears on the leaderboard.
+6. When the run finishes, the gate verdict is computed from the stored results. It appears on the leaderboard only when the submitter opted in to a public run.
 7. The encrypted submitter key is wiped when the run finishes.
 8. Reviewers grade answers blind. Their grades feed calibration, which measures the judge rather than the model.
 
@@ -188,7 +192,7 @@ sequenceDiagram
 | HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
 | Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
 | Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
-| Tests | pytest 8.3.4 | 185 tests with one opt in live smoke test |
+| Tests | pytest 8.3.4 | 203 tests with one opt in live smoke test |
 | Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
 | Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
 
@@ -211,12 +215,12 @@ evalforgeservice/
     client.py               ServiceClient, the thin client for the API
     schemas.py              request and response models
     engine/                 tasks, scoring, gates, hardened, runner, leaderboard, providers
-    services/               runs, leaderboard, reviews, calibration, admin
-    api/                    deps, public routes, run routes, leaderboard routes, review routes, admin routes
+    services/               runs, access, leaderboard, reviews, calibration, admin, analytics, report
+    api/                    deps, public, run, leaderboard, review, admin, commercial routes
   examples/                 leaderboard reader, run submission, blind review walkthrough
   scripts/                  run_worker, evalforgeservice_cli, submit_run, validate_tasks
   spaces/                   Hugging Face Spaces Docker fallback
-  tests/                    22 test modules plus shared fixtures
+  tests/                    24 test modules plus shared fixtures
   render.yaml               Render free tier deploy definition
   Dockerfile                one process image for API plus worker
   pyproject.toml            package metadata and pytest configuration
@@ -275,6 +279,8 @@ Names only. Values belong in your environment or the hosting dashboard, never in
 | `WORKER_POLL_SECONDS` | 2.0 | Queue poll interval |
 | `WORKER_ENABLED` | true | In process worker; set 0 for a standalone worker |
 | `WORKER_NAME` | inprocess | Name recorded for the worker |
+| `WORKER_LEASE_SECONDS` | 300 | Worker job lease, renewed by heartbeat |
+| `SUBMISSIONS_PER_MINUTE` | 10 | Per key run submission rate limit |
 
 The examples also read `EVALFORGE_API_URL`, `EVALFORGE_API_KEY` and `MODEL_API_KEY` from the environment.
 
@@ -293,10 +299,13 @@ GET  /leaderboard/runs          one row per finished run
 GET  /leaderboard/hardened      hardened comparison board
 GET  /leaderboard/models/{model}
 GET  /leaderboard.md            the same board as Markdown
-GET  /calibration               judge calibration across all runs
+GET  /calibration               judge calibration across public runs
+GET  /pricing                   tiers, billing disabled, no checkout
 GET  /calibration/workbench     the calibration workbench page
-GET  /runs/{run_id}/calibration judge calibration for one run
+GET  /runs/{run_id}/calibration judge calibration for one public run
 ```
+
+Leaderboard correction: board rows are submitter opted in runs scored by this service. They are not independently verified benchmarks, the judge is not yet calibrated against a public blind grade sample, and Yoruba and Nigerian Pidgin tasks still need fluent speaker validation. Read a board row as a screening result with its suite version and gate, not as a certified ranking.
 
 Submitter routes take the header `X-Api-Key` with a submitter key:
 
@@ -311,6 +320,10 @@ GET  /runs/{run_id}/review/next?reviewer=ada
 POST /runs/{run_id}/reviews     blind grade, agreement computed
 GET  /runs/{run_id}/reviews
 GET  /runs/{run_id}/reviews/stats
+GET  /runs/{run_id}/report.json  stored results report
+GET  /runs/{run_id}/report.pdf   downloadable PDF report
+GET  /compare?base=&candidate=   paired regression comparison
+GET  /usage/me                   your own metering only
 ```
 
 Admin routes take the header `X-Api-Key` with the admin key:
@@ -386,7 +399,8 @@ Only implemented controls are listed.
 - Submitter model keys are Fernet encrypted in the run row and wiped when the run finishes. The Fernet key comes from the environment or a `service.key` file created with owner only permissions.
 - Provider error bodies are stripped so an error response never carries the submitted key back.
 - A custom base URL is accepted only for the custom provider, so a known provider name cannot be redirected to an attacker endpoint.
-- Judge spend is capped per UTC day and checked at submission and mid run. Per key daily task caps bound every submitter.
+- Judge spend is capped per UTC day, allowlisted by model, reserved for the whole run at submission, and counted before each call. Per key daily task caps and submission rate limits bound every submitter.
+- Runs are private by default and owner scoped. Public is an explicit per run opt in; legacy runs created before this change remain public because they were submitted under the old public record rule.
 - Blind review responses contain no model name and no score, so reviewers cannot anchor on either.
 - Every run, review and admin action writes an audit event, readable through the admin audit endpoints.
 - Secrets are set in the hosting dashboard. `render.yaml` names the secret variables and stores none of their values.
@@ -398,7 +412,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026 against the live code: **185 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **203 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -418,7 +432,7 @@ Two minutes, no key needed:
 2. Open https://evalforgeservice.onrender.com/suites and confirm 180 tasks across nine suites.
 3. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including the thin data rules.
 4. Open https://evalforgeservice.onrender.com/docs and inspect the run submission schema.
-5. Clone the repository and run the test command above. Expect 185 passed and 1 skipped.
+5. Clone the repository and run the test command above. Expect 203 passed and 1 skipped.
 
 ## Roadmap
 
@@ -431,7 +445,7 @@ Two minutes, no key needed:
 - Render free web services sleep when idle, so the first visit after a pause is slow and the worker sleeps with it.
 - The judge cap is the real bottleneck. 400 judge calls a day covers about two full 180 task runs a day, so the service queues judge work and refuses runs it cannot judge.
 - A run with the judge disabled scores deterministically only, and says so in its results.
-- Calibration below 30 paired grades is indicative only, however good the numbers look.
+- Calibration below 30 paired grades is indicative only, however good the numbers look. The public leaderboard is unverified screening evidence, not a certified ranking.
 - SQLite is the local default. Durable hosting needs Postgres through `DATABASE_URL`; the live service uses Neon free tier.
 - The in process worker is one process. Real load belongs on the standalone worker.
 - 180 tasks is a screening and release gate suite, not proof of open ended model quality.

@@ -353,9 +353,14 @@ def _paired_rows(
             (Result.run_id == Review.run_id)
             & (Result.task_id == Review.task_id),
         )
+        .join(Run, Run.id == Review.run_id)
     )
     if run_id is not None:
         query = query.filter(Review.run_id == run_id)
+    else:
+        # Global calibration is public evidence: private runs never
+        # contribute responses or grades to it.
+        query = query.filter(Run.visibility == "public")
     rows = []
     excluded = 0
     for review, result in query.all():

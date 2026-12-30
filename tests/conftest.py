@@ -159,7 +159,7 @@ def settings(tmp_path):
 def app(settings):
     application = create_app(settings)
     state = application.state.app_state
-    state.judge_service.callable = lambda model=None: fake_judge_call
+    state.judge_service.callable = lambda model=None, run_id=None: fake_judge_call
     state.judge_service.available = lambda: True
     return application
 

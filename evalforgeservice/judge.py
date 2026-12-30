@@ -54,6 +54,27 @@ class JudgeService:
     def primary_model(self) -> str:
         return self.settings.judge_model
 
+    def allowed_models(self) -> tuple[str, ...]:
+        """The judge allowlist: operator configured models only.
+
+        A submitter may not spend the service judge quota on an
+        arbitrary or more expensive model by naming it.
+        """
+        models = [self.settings.judge_model]
+        fallback = self.settings.judge_fallback_model
+        if fallback and fallback not in models:
+            models.append(fallback)
+        return tuple(models)
+
+    def validate_model(self, model: str | None) -> str:
+        chosen = model or self.settings.judge_model
+        if chosen not in self.allowed_models():
+            raise ValueError(
+                "judge_model is not allowlisted on this service; "
+                f"allowed: {', '.join(self.allowed_models())}"
+            )
+        return chosen
+
     def usage(self) -> dict:
         with self.database.session() as session:
             return quotas.judge_usage(session, self.settings.judge_daily_cap)
@@ -88,34 +109,52 @@ class JudgeService:
                 "Submit with judge=false for deterministic scoring only."
             )
 
-    def _one_call(self, model: str, prompt: str, system, max_tokens: int):
-        """One judge call against one model, reserved before made."""
-        if not self.can_spend(1):
+    def _one_call(self, model: str, prompt: str, system,
+                  max_tokens: int, run_id: str | None = None):
+        """One judge call, counted before it is made.
+
+        A call covered by the run reservation converts reserved to
+        spent. Extra calls, for example a fallback after a failed
+        primary, reserve against remaining capacity instead.
+        """
+        self.validate_model(model)
+        # Fast refusal when spent, before touching the provider.
+        # The atomic reservation below is still the enforcement.
+        if not run_id and not self.can_spend(1):
             raise JudgeQuotaExhausted(
                 "judge daily cap reached, judged runs resume tomorrow. "
                 "Submit with judge=false for deterministic scoring only."
             )
         client = get_judge_client(model, self.settings)
-        self._reserve_call()
+        consumed = False
+        if run_id:
+            with self._lock:
+                with self.database.session() as session:
+                    consumed = quotas.consume_judge_reservation(
+                        session, run_id
+                    )
+        if not consumed:
+            self._reserve_call()
         call = to_model_call(client)
         return call(prompt, system, max_tokens)
 
-    def callable(self, primary_model: str | None = None):
+    def callable(self, primary_model: str | None = None,
+                 run_id: str | None = None):
         """A runner ModelCall for the judge, with fallback. Raises
         JudgeQuotaExhausted when the cap is spent, so the runner
         falls back to deterministic scoring for that task."""
-        primary = primary_model or self.settings.judge_model
+        primary = self.validate_model(primary_model)
         fallback = self.settings.judge_fallback_model
 
         def judge_call(prompt: str, system, max_tokens: int):
             try:
-                return self._one_call(primary, prompt, system, max_tokens)
+                return self._one_call(primary, prompt, system, max_tokens, run_id)
             except JudgeQuotaExhausted:
                 raise
             except Exception:
                 if fallback and fallback != primary:
                     return self._one_call(
-                        fallback, prompt, system, max_tokens
+                        fallback, prompt, system, max_tokens, run_id
                     )
                 raise
 

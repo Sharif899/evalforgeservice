@@ -49,7 +49,7 @@ class Store:
                 Run(
                     id=run_id, name=name, model=model,
                     suites=list(suites), suite_version=suite_version,
-                    config=config, status="running",
+                    config=config, status="running", visibility="private",
                     created_at=time.time(),
                 )
             )
@@ -71,6 +71,7 @@ class Store:
                     run_id=run_id, task_id=task_id, suite=suite,
                     language=language, response=response,
                     deterministic=score.deterministic, judge=score.judge,
+                    judge_reason=getattr(score, "reason", None),
                     combined=score.combined,
                     groundedness=score.groundedness,
                     safe=score.safe,
