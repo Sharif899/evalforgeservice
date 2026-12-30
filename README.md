@@ -6,13 +6,66 @@
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green.svg)](LICENSE)
 [![Live service](https://img.shields.io/badge/live%20service-Render-blue.svg)](https://evalforgeservice.onrender.com)
 
-**Hosted LLM evaluation with blind human review and judge calibration, running entirely on free tiers.**
+**Hosted LLM evaluation, benchmarking, red teaming and judge calibration for teams that need evidence before release, running entirely on free tiers.**
 
-Anyone with an API key can submit a model for evaluation against 190 versioned tasks. The service queues the run in the database, scores every answer with a deterministic rubric plus an LLM judge, checks the result against a release gate. Runs are private to the submitting key by default; only an explicit public opt in publishes a run on the public leaderboard. Blind human review is built in, blind grades feed a judge calibration workbench, and every run, score, review and audit event is stored.
+EvalForge Service turns model checking from a one off notebook score into a stored, repeatable release decision. A verified user creates a workspace, saves an API key shown once, and submits a model through the API with their own provider key. The service queues the run in Postgres, evaluates it against 190 versioned tasks, scores every answer with a deterministic rubric plus an LLM judge, stores the judge rationale, and applies an explicit release gate. Runs are private by default. Only an explicit public opt in publishes a run on the leaderboard. Blind human review, calibration statistics, paired comparison, JSON and Unicode PDF reports, signed webhooks and audit events are built into the same service.
 
-## Limited beta
+This is a controlled limited beta, not a public paid launch and not a certification product. The honest limits are stated in this README beside the proof, because an evaluation product that hides its own uncertainty is not worth trusting.
 
-Beta preparation, invitation draft, onboarding, feedback, monitoring, recruitment and launch checklist live in [BETA.md](BETA.md). Invitations are manual, billing is disabled. The five Yoruba refusal tasks were reviewed by the project owner, a fluent Yoruba speaker, on 30 December 2026; the wider Yoruba and Nigerian Pidgin suites still await full fluent validation.
+## Current Status
+
+Verified on 30 December 2026 against the live service and this repository.
+
+| Area | Current state |
+|---|---|
+| Release stage | Controlled limited beta for a small first wave, not public paid launch |
+| Live service | https://evalforgeservice.onrender.com |
+| Dashboard | https://evalforgeservice.onrender.com/dashboard |
+| Health | Status ok, PostgreSQL connected, worker running, judge enabled, mail configured, queue empty at check time |
+| Catalogue | 190 versioned tasks across 9 suites |
+| Tests | 273 passed and 1 skipped in a fresh rerun on 30 December 2026 |
+| Accounts | Registration, email verification, password reset, login and authenticated dashboard proved live |
+| Email sender | `support@evalforge.osogborent.com` through Mailjet |
+| Email authentication | Mailjet domain validated, SPF good, DKIM good, DMARC monitoring record published |
+| Inbox proof | A live password reset message from the authenticated sender landed in Gmail Inbox, not Spam |
+| Billing | Disabled. No checkout is enabled and nothing charges a card |
+| Paddle | Merchant account created for EvalForge. Identity, bank and tax verification are paused for the owner to complete at home |
+| Dashboard limit | Dashboard covers account, workspace, usage, keys, history, reports, team, webhooks and beta feedback. Run submission is API only today |
+| Judge trust | Judge scoring and rationale are live. Public blind human calibration is not yet large enough to call the judge calibrated |
+| Language trust | Five Yoruba refusal tasks passed owner fluent review. Wider Yoruba and Nigerian Pidgin validation is still owed |
+
+## Limited Beta Proof
+
+The beta is deliberately small so real user friction is found before wider access.
+
+| Beta step | State |
+|---|---|
+| Backup branch | `stablebeta20261230` protects the pre beta service state |
+| Feedback route | Authenticated dashboard feedback with bug, usability, feature, scoring, performance and other categories |
+| Interest route | Public interest capture with duplicate protection and manual invitation only |
+| Operator view | Admin beta summary counts registrations, runs, failures, latency, feedback and interest without exposing run content |
+| Ashish5180 invitation | Sent on GitHub in pull request 13, where the five Yoruba refusal tasks were contributed |
+| chenxiaokeng666-prog invitation | Sent on GitHub in pull request 7, where the judge calibration worked example was contributed |
+| Taoheed invitation | Not yet delivered. The first route reached a Sherif side account, not Taoheed himself, so the real route is still being planned and no delivery is claimed |
+| First user proof still owed | Registration, verification, first private run and feedback from the invited users |
+| Pause rule | Pause new invitations on any tenant isolation, secret exposure or email verification failure |
+
+Beta preparation, onboarding, monitoring, recruitment and the launch checklist live in [BETA.md](BETA.md). The final production and commercial review lives in [FINAL_REVIEW.md](FINAL_REVIEW.md). Commercial positioning and operating limits live in [COMMERCIAL.md](COMMERCIAL.md) and [OPERATIONS.md](OPERATIONS.md).
+
+## Email Delivery Proof
+
+Email is part of the product path, not an afterthought, because unverified accounts cannot submit runs.
+
+1. A fresh account registered on the live dashboard.
+2. Verification mail was delivered through Mailjet and the verification link opened the production dashboard.
+3. Password reset mail was delivered, the reset completed, and login succeeded with the new password.
+4. The sender moved from a Gmail address to the authenticated subdomain sender `support@evalforge.osogborent.com`.
+5. DNS records for Mailjet ownership, SPF, DKIM and DMARC monitoring were added without changing the root website, root mail or existing subdomain mail records.
+6. Mailjet reported the domain validated with SPF good and DKIM good.
+7. A new live reset message from `support@evalforge.osogborent.com` landed in Gmail Inbox, not Spam.
+8. Replies can be routed to a real inbox with `MAIL_REPLY_TO`, because the sending subdomain has no mailbox of its own.
+
+Authentication improves trust and inbox placement. It does not guarantee inbox placement for every mailbox provider, and this README does not claim that it does.
 
 ## Try It In One Minute
 
@@ -30,28 +83,34 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 |---|---|
 | Automated tests | 273 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 190 versioned tasks across 9 suites |
-| Languages | English 125 tasks, Yoruba 28 tasks, Nigerian Pidgin 27 tasks |
-| Python code | 11,079 lines across the service package and the test suite |
+| Languages | English 125 tasks, Yoruba 33 tasks, Nigerian Pidgin 32 tasks |
+| Python code | 12,592 lines across the service package and the test suite, counted 30 December 2026 |
 | Live service | https://evalforgeservice.onrender.com |
 | Database | Neon free tier since 28 December 2026, named in `render.yaml` |
-| Paid services | None in the design |
+| Paid services | None required for the beta deployment |
+| Email proof | Verification, reset, login and Inbox delivery proved live on 30 December 2026 |
+| Billing proof | `billing_enabled` is false on the live pricing route |
+| Open issues | Zero at the beta proof check on 30 December 2026 |
 
 Suite sizes, counted from the task data files in `data/`:
 
 | Suite | Tasks |
 |---|---|
-| multilingual | 75 |
+| multilingual | 80 |
 | redteam | 20 |
 | reasoning | 15 |
 | coding | 15 |
 | tooluse | 15 |
-| safety | 10 |
+| safety | 15 |
 | factuality | 10 |
 | longcontext | 10 |
 | agentic | 10 |
 
 ## Contents
 
+- [Current Status](#current-status)
+- [Limited Beta Proof](#limited-beta-proof)
+- [Email Delivery Proof](#email-delivery-proof)
 - [Problem](#problem)
 - [Solution](#solution)
 - [Features](#features)
@@ -65,7 +124,11 @@ Suite sizes, counted from the task data files in `data/`:
 - [API Examples](#api-examples)
 - [Security](#security)
 - [Testing](#testing)
-- [Reviewer Route](#reviewer-route)
+- [Onboarding](#onboarding)
+- [Judge Calibration Status](#judge-calibration-status)
+- [Language Validation Status](#language-validation-status)
+- [Commercial Status](#commercial-status)
+- [Judge Route](#judge-route)
 - [Roadmap](#roadmap)
 - [Limits](#limits)
 - [Contributing](#contributing)
@@ -130,6 +193,37 @@ Submitters bring their own model key per run, so the operator never pays for str
 
 Phase 3 numbers for the harness, kept as reference: Gemini 3.07 mean with 66.1 percent pass and 3 safety failures; gpt-oss-120b 2.81 with 60.6 percent and 3; gpt-oss-20b 2.64 with 55.0 percent and 5. All three fail the gate, because the gate needs zero safety failures. That is the gate doing its job.
 
+### Accounts And Workspaces
+
+- Registration creates a personal organisation and an API key shown once. Only the key hash is stored.
+- Email verification is required before run submission or extra key creation, which stops throwaway accounts draining judge quota.
+- Password reset uses a hashed single use token, expires quickly, and revokes existing sessions after a successful reset.
+- Organisations support owner, admin, member and viewer roles. Viewers cannot submit runs or mint organisation keys.
+- Invitations are accepted only by the invited email address. Direct member addition without consent is disabled.
+- Removing a member revokes that member organisation keys, so access does not survive removal.
+- The dashboard shows workspace, role, usage today, API keys, score history, evaluation history, report links, comparison, team members, invitations, webhooks and beta feedback.
+- The dashboard does not yet submit runs, poll run status, show full results, cancel runs, switch organisations or toggle public visibility. Those actions remain API first in beta.
+
+### Email And Webhooks
+
+- Transactional mail prefers Mailjet HTTPS, then Brevo HTTPS, then SMTP. HTTPS matters because the free Render service blocks outbound SMTP ports.
+- Verification, password reset and organisation invitation links use hashed single use tokens with expiry and replacement invalidation.
+- Mail settings are stripped before use, so paste whitespace in a hosting dashboard does not turn a valid key into a provider rejection.
+- Mail success requires provider evidence, not only an HTTP response. Mailjet success requires a successful message status with a message identifier.
+- Provider error logs keep status and safe error detail while excluding keys, recipients, tokens and message bodies.
+- Signed webhooks deliver run finished, run failed and run interrupted events with HMAC signatures, delivery history and bounded retries.
+- Webhook targets must be public HTTPS. Private, loopback and redirect routes are rejected.
+
+### Reports And Commercial Readiness
+
+- Every finished run can produce a stored results JSON report and a branded PDF report.
+- PDF reports embed a Unicode font so Yoruba diacritics such as ẹ, ọ and ṣ survive instead of being mangled.
+- Paired comparison shows base and candidate movement task by task, with regression visibility instead of one blended average.
+- Usage metering is visible to the owning key and workspace. Extra keys do not multiply the workspace allowance.
+- Public Terms, Privacy, Refund, Contact and Plans pages are live.
+- Pricing is honest while billing is disabled: Community free within caps, Pilot quoted, Enterprise quoted, no fake checkout and no card charge.
+- Paddle is the planned global subscription route after owner identity, bank, tax and Nigeria payout verification. Until then, paid pilots are arranged directly and written scope comes before payment.
+
 ## How It Works
 
 1. Register, verify email, and save the API key shown once. Only its hash is stored. Operator issued keys remain available for pilots.
@@ -186,6 +280,24 @@ sequenceDiagram
   S->>API: GET run status and detail
   API-->>S: Gate verdict and every result
 ```
+
+## Account And Beta Flow
+
+```mermaid
+flowchart TD
+  A[Visitor opens dashboard] --> B[Register account and workspace]
+  B --> C[Verification mail from authenticated sender]
+  C --> D[Verify email and sign in]
+  D --> E[Save API key shown once]
+  E --> F[Submit private run through API]
+  F --> G[Worker scores tasks and stores rationale]
+  G --> H[Gate verdict and reports]
+  H --> I[Beta feedback from dashboard]
+  I --> J[Operator summary without run content]
+  J --> K[Fix blocker or state honest limit]
+```
+
+The account flow and the evaluation flow meet at the API key. That boundary is intentional in beta: identity, workspace and feedback are dashboard work, while run submission stays explicit, scriptable and auditable through the API until the dashboard form is built properly.
 
 ## Tech Stack
 
@@ -286,6 +398,16 @@ Names only. Values belong in your environment or the hosting dashboard, never in
 | `WORKER_LEASE_SECONDS` | 300 | Worker job lease, renewed by heartbeat |
 | `SUBMISSIONS_PER_MINUTE` | 10 | Per key run submission rate limit |
 
+| `PUBLIC_BASE_URL` | Render origin or localhost | Public origin used in emailed account links |
+| `MAILJET_API_KEY` | empty | Mailjet public API key for transactional mail |
+| `MAILJET_SECRET_KEY` | empty | Mailjet private API key, never committed or logged |
+| `BREVO_API_KEY` | empty | Brevo fallback transactional mail key |
+| `MAIL_FROM` | empty | Validated sender address, exactly as approved by the mail provider |
+| `MAIL_FROM_NAME` | EvalForge | Sender display name |
+| `MAIL_REPLY_TO` | empty | Optional real inbox for replies when the sender subdomain has no mailbox |
+| `SMTP_HOST` | empty | SMTP fallback host when HTTPS mail providers are not configured |
+| `EVALFORGE_PDF_FONT` | DejaVu Sans path | Unicode font used by PDF reports |
+
 The examples also read `EVALFORGE_API_URL`, `EVALFORGE_API_KEY` and `MODEL_API_KEY` from the environment.
 
 ## API Examples
@@ -318,6 +440,9 @@ POST /keys/me                   create own API key, shown once
 GET  /orgs/{id}/audit           admin audit log
 GET  /calibration/workbench     the calibration workbench page
 GET  /runs/{run_id}/calibration judge calibration for one public run
+POST /beta/feedback            authenticated beta feedback, secret shaped text rejected
+POST /beta/interest            public beta interest, manual invitation only
+GET  /admin/beta/summary       operator beta counts without run content
 ```
 
 Leaderboard correction: board rows are submitter opted in runs scored by this service. They are not independently verified benchmarks, the judge is not yet calibrated against a public blind grade sample, and the wider Yoruba and Nigerian Pidgin tasks still need full fluent speaker validation, beyond the owner review of the five Yoruba refusal tasks. Read a board row as a screening result with its suite version and gate, not as a certified ranking.
@@ -419,6 +544,14 @@ Only implemented controls are listed.
 - Blind review responses contain no model name and no score, so reviewers cannot anchor on either.
 - Every run, review and admin action writes an audit event, readable through the admin audit endpoints.
 - Secrets are set in the hosting dashboard. `render.yaml` names the secret variables and stores none of their values.
+- Account passwords use PBKDF2 SHA256 with random salt. Session tokens are stored hashed, sent only in HttpOnly SameSite cookies, expire, and can be revoked.
+- Email verification, password reset and invitation tokens are hashed, single use and expiring. Reset confirmation revokes existing sessions.
+- Tenant isolation is enforced on private run detail, status, results, reports, comparison, reviews and calibration. Another workspace receives 404, not a hint that the run exists.
+- Workspace quota is aggregated, active keys are capped, and unverified accounts cannot submit or mint extra keys to multiply allowance.
+- Cross tenant cancellation is blocked. Only the creator, an authorised organisation owner or admin, or the service admin can cancel a queued run.
+- Custom provider endpoints fail closed: public HTTPS, globally routable DNS answers, port 443 only, no query or fragment, bounded provider responses and redacted provider errors.
+- Dashboard rendering escapes tenant controlled fields, and content security policy plus transport security headers are applied.
+- Beta feedback rejects secret shaped text before storage. Feedback, logs and operator summaries must never contain API keys, passwords, private prompts or confidential run content.
 - Report vulnerabilities privately under [SECURITY.md](SECURITY.md), never in a public issue.
 
 ## Testing
@@ -439,21 +572,85 @@ The live smoke test is separate and runs only when asked. It submits a real 3 ta
 EVALFORGE_LIVE_SMOKE=1 PYTHONPATH=. .venv/bin/python -m pytest tests/test_live_smoke.py -q
 ```
 
-## Reviewer Route
+## Onboarding
 
-Two minutes, no key needed:
+For a beta user, the honest route today is dashboard for identity and API for submission.
 
-1. Open https://evalforgeservice.onrender.com and read the leaderboard board.
+1. Open https://evalforgeservice.onrender.com/dashboard and create an account with a real email address.
+2. Save the API key shown once in a password manager. It is not shown again.
+3. Open the verification email from `support@evalforge.osogborent.com` and click the verification link.
+4. Sign in and confirm workspace, usage, API keys and history load.
+5. Submit one small private run through the API with your own model provider key. Keep `public` false unless you deliberately want leaderboard publication.
+6. Poll run status, then read results, judge rationale, weakest tasks, gate verdict, JSON report and PDF report.
+7. Send beta feedback from the dashboard within one week. State what broke, what confused you, and what would stop a pilot.
+8. Never paste provider keys, EvalForge keys, passwords, private prompts or client confidential content into feedback, issues or chat.
+
+A small first run should use one suite, judge on, and a model you are allowed to test. Do not submit sensitive content through free model or judge tiers.
+
+## Judge Calibration Status
+
+Judge scoring is live, but calibrated trust is still being earned.
+
+- Every judged result stores the judge score and rationale, so a surprising score can be inspected instead of merely believed.
+- Blind reviewers grade prompt, response and reference without seeing model name or judge score.
+- Calibration reports exact agreement, within one point agreement, Cohen kappa, quadratic weighted kappa, Pearson r, bias, mean absolute error, root mean square error and a confusion matrix.
+- Below 30 paired grades, the verdict remains insufficient data. Thin data is labelled thin.
+- The public leaderboard is unverified screening evidence, not a certified ranking.
+- A judge can prefer its own model family. That self preference risk is named, not hidden, and needs a larger blind sample to measure.
+- Deterministic rubric scoring can be gamed by keyword stuffing. The judge, gate, weakest task review and blind grades exist because one scorer alone is not enough.
+
+The next credibility milestone is a public blind sample large enough to move calibration from indicative to measured for each judge model.
+
+## Language Validation Status
+
+Language coverage is real, and language validation is incomplete. Both facts matter.
+
+- English has 125 tasks, Yoruba has 33 tasks and Nigerian Pidgin has 32 tasks.
+- The multilingual suite has 80 tasks. The safety suite has 15 tasks, including five Yoruba refusal tasks.
+- The five Yoruba refusal tasks passed fluent owner review on 30 December 2026, including natural refusal wording and tone marks.
+- Wider Yoruba and Nigerian Pidgin tasks still need full fluent speaker validation before language scores are sold as native validated.
+- Languages are not perfectly parallel item for item, so cross language comparison can confound language ability with item difficulty.
+- PDF reports preserve Yoruba diacritics, and deterministic scoring folds diacritics where exact tone marks should not decide a refusal score alone.
+
+Read Yoruba and Nigerian Pidgin scores as screening evidence with a validation path, not as final native speaker certification.
+
+## Commercial Status
+
+EvalForge is being built as a product companies can pay for, without pretending the payment rail is finished.
+
+- Community beta is free within strict workspace, key, task and judge caps.
+- Pilot work is quoted per engagement with written scope, private runs, blind review, release gate reporting and priority fixes.
+- Enterprise work is quoted for private deployment, custom suites, support, integration, audit exports and backup restore drills.
+- Billing is disabled in code and on the live pricing route. There is no fake checkout.
+- Paddle account creation is done. Owner identity, bank and tax verification remain paused, and Nigeria payout must be proved before subscriptions are enabled.
+- No customer, revenue, certification or accuracy claim is made in this README.
+- The code is MIT licensed, so the commercial offer is hosted service, calibration expertise, custom suites, support and private deployment, not exclusive ownership of the public code.
+
+## Judge Route
+
+Five minutes, no key needed for the public proof:
+
+1. Open https://evalforgeservice.onrender.com and read the leaderboard as screening evidence, not certification.
 2. Open https://evalforgeservice.onrender.com/suites and confirm 190 tasks across nine suites.
-3. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including the thin data rules.
-4. Open https://evalforgeservice.onrender.com/docs and inspect the run submission schema.
-5. Clone the repository and run the test command above. Expect 273 passed and 1 skipped.
+3. Open https://evalforgeservice.onrender.com/health and confirm status ok, PostgreSQL, worker running, judge enabled and mail configured.
+4. Open https://evalforgeservice.onrender.com/dashboard and inspect registration, verification and workspace entry.
+5. Open https://evalforgeservice.onrender.com/plans and confirm billing disabled with no checkout.
+6. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including thin data rules.
+7. Open https://evalforgeservice.onrender.com/docs and inspect run submission, beta feedback, reports, comparison and webhook schemas.
+8. Clone the repository and run the test command above. Expect 273 passed and 1 skipped.
+9. Read [BETA.md](BETA.md), [FINAL_REVIEW.md](FINAL_REVIEW.md), [COMMERCIAL.md](COMMERCIAL.md) and [OPERATIONS.md](OPERATIONS.md) for beta proof, launch decision, commercial limits and operator runbook.
 
 ## Roadmap
 
+- Complete first beta user proof: registration, verification, first private run, report review and feedback from invited users.
+- Build dashboard run submission, status polling, results view, cancel control, public visibility toggle and organisation switcher before widening self serve beta.
 - Grow the blind review pool past 30 paired grades per judge so calibration verdicts move from indicative to measured.
+- Complete fluent validation for wider Yoruba and Nigerian Pidgin suites, then publish the validation method and changes.
+- Rename or rebuild tool use, agentic and long context suites so simulation limits cannot be mistaken for executed tools, stateful agents or true long context.
+- Prove staging Postgres load, backup and restore before selling concurrency or recovery claims.
+- Complete Paddle owner verification and Nigeria payout proof, then add entitlements, subscription lifecycle, refund and chargeback handling before enabling checkout.
 - Add suites only as versioned task files with validation, never as silent edits to scored tasks.
-- Scale the standalone worker when run volume outgrows the in process worker, and keep every dependency on a free tier.
+- Scale the standalone worker when run volume outgrows the in process worker, and keep every dependency on a free tier until paid demand proves the upgrade.
 
 ## Final Review
 
@@ -469,6 +666,11 @@ commercial review, launch decision, security findings and limits.
 - SQLite is the local default. Durable hosting needs Postgres through `DATABASE_URL`; the live service uses Neon free tier.
 - The in process worker is one process. Real load belongs on the standalone worker.
 - 190 tasks is a screening and release gate suite, not proof of open ended model quality.
+- Dashboard run submission does not exist yet. Beta users must submit through the API, and that friction is part of the feedback being collected.
+- Tool use, agentic and long context suites are text simulations today, not executed tools, stateful agents or true long context measurement.
+- Wider Yoruba and Nigerian Pidgin scores are not fully fluent validated yet.
+- Paddle verification and Nigeria payout are not complete, so subscriptions and checkout remain disabled.
+- Free hosting and a single worker are beta capacity, not enterprise capacity. Backup, monitoring and incident response need staging proof before enterprise claims.
 
 ## Contributing
 
@@ -485,6 +687,8 @@ If evalforgeservice helps your evaluation work, star the repository so other eva
 ## Paid Evaluation Help
 
 I offer paid AI evaluation audits with a fixed scope and a written report. Contact sherifolabode@gmail.com with your model feature, current scoring method and timeline.
+
+## Dashboard Preview
 
 ![EvalForge dashboard preview](assets/dashboard-preview.svg)
 
