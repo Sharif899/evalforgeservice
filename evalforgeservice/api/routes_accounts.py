@@ -88,9 +88,11 @@ def resend_verification(payload:EmailIn,request:Request,session:Session=Depends(
     email=payload.email.strip().lower()
     if not acct.rate_limit_auth(session,f"verify:{email}",limit=5): raise HTTPException(429,"too many attempts, try later")
     user=session.query(User).filter_by(email=email).first()
-    if user and user.is_active and not user.email_verified_at:
+    if (user and user.is_active and not user.email_verified_at
+            and not acct.auth_email_cooldown_active(session,"verify_email",email)):
         token=acct.issue_auth_token(session,user,"verify_email")
-        send_email(state.settings,email,"Verify your EvalForge email",f"Verify your email: {state.settings.public_base_url}/dashboard?verify_token={token}\nThis link expires in 24 hours.")
+        if send_email(state.settings,email,"Verify your EvalForge email",f"Verify your email: {state.settings.public_base_url}/dashboard?verify_token={token}\nThis link expires in 24 hours."):
+            acct.record_auth_email_sent(session,"verify_email",email)
     # Identical reply whether or not the account exists or mail was
     # sent, so this endpoint cannot enumerate accounts.
     return {"ok":True,"note":"If the account needs verification, a verification link has been sent."}
@@ -100,9 +102,11 @@ def request_reset(payload:EmailIn,request:Request,session:Session=Depends(get_db
     email=payload.email.strip().lower()
     if not acct.rate_limit_auth(session,f"reset:{email}",limit=5): raise HTTPException(429,"too many attempts, try later")
     user=session.query(User).filter_by(email=email).first()
-    if user and user.is_active:
+    if (user and user.is_active
+            and not acct.auth_email_cooldown_active(session,"password_reset",email)):
         token=acct.issue_auth_token(session,user,"password_reset")
-        send_email(state.settings,email,"Reset your EvalForge password",f"Reset your password: {state.settings.public_base_url}/dashboard?reset_token={token}\nThis link expires in 1 hour. If you did not request it, ignore this message.")
+        if send_email(state.settings,email,"Reset your EvalForge password",f"Reset your password: {state.settings.public_base_url}/dashboard?reset_token={token}\nThis link expires in 1 hour. If you did not request it, ignore this message."):
+            acct.record_auth_email_sent(session,"password_reset",email)
     # Identical reply whether or not the account exists or mail was
     # sent, so this endpoint cannot enumerate accounts.
     return {"ok":True,"note":"If the account exists, a reset link has been sent."}
@@ -188,7 +192,15 @@ def invite_member(org_id:int,payload:InviteIn,session:Session=Depends(get_db),st
     if "@" not in email or "." not in email.split("@")[-1]: raise HTTPException(422,"valid email required")
     existing=session.query(User).filter_by(email=email).first()
     if existing and acct.membership(session,org_id,existing.id): raise HTTPException(409,"already a member")
-    for old in session.query(OrganizationInvite).filter_by(org_id=org_id,email=email,accepted_at=None,revoked_at=None).all(): old.revoked_at=time.time()
+    pending=session.query(OrganizationInvite).filter_by(org_id=org_id,email=email,accepted_at=None,revoked_at=None).all()
+    # Duplicate guard: a fresh pending invitation already went to this
+    # address. Reinviting at once would revoke its link and send
+    # another email, which is how repeated operator retries produced
+    # a stream of invitations where only the last link worked. Wait
+    # out the cooldown, or revoke the pending invitation first.
+    if any(row.expires_at>time.time() and row.created_at>time.time()-900 for row in pending):
+        raise HTTPException(409,"invitation already pending for this email; wait 15 minutes or revoke the pending invitation before resending")
+    for old in pending: old.revoked_at=time.time()
     plain=secrets.token_urlsafe(32); now=time.time()
     invite=OrganizationInvite(org_id=org_id,email=email,role=payload.role,token_hash=hash_api_key(plain),invited_by_user_id=user_id,created_at=now,expires_at=now+7*86400)
     session.add(invite); session.flush(); org=session.get(Organization,org_id)

@@ -27,7 +27,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.runform{display:grid;grid-templa
 <section id="auth" class="grid"><div class="card"><h2>Sign in</h2>
 <label>Email<input id="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>
 <label>Password<input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false"></label>
-<button onclick="login()">Sign in</button> <button class="ghost" onclick="requestReset()">Forgot password</button> <button class="ghost" onclick="resendVerify()">Resend verification</button><p id="authmsg" class="muted"></p></div>
+<button onclick="login()">Sign in</button> <button class="ghost" id="forgotbtn" onclick="requestReset()">Forgot password</button> <button class="ghost" id="resendbtn" onclick="resendVerify()">Resend verification</button><p id="authmsg" class="muted"></p></div>
 <div class="card hidden" id="resetcard"><h2>Set new password</h2>
 <label>New password<input id="resetpassword" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10"></label>
 <label>Confirm new password<input id="resetconfirm" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10"></label>
@@ -87,8 +87,8 @@ async function login(){try{await api('/auth/login',{method:'POST',body:JSON.stri
 catch(e){$('authmsg').textContent=e.message}}
 async function register(){try{const d=await api('/auth/register',{method:'POST',body:JSON.stringify({email:$('remail').value,password:$('rpassword').value,display_name:$('name').value,org_name:$('org').value})});
 $('savedkey').classList.remove('hidden');$('savedkey').innerHTML='Save your API key now, it is shown once: <code>'+esc(d.api_key_once)+'</code> '+(d.email_verification_sent?'Verification email sent. Verify your email before submitting runs.':'Verification email could not be sent. Use Resend verification after mail is fixed.');load()}catch(e){$('keyonce').textContent=e.message}}
-async function requestReset(){try{const d=await api('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note||'If the account exists, a reset link has been sent.'}catch(e){$('authmsg').textContent=e.message}}
-async function resendVerify(){try{const d=await api('/auth/resend-verification',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note||'If the account needs verification, a verification link has been sent.'}catch(e){$('authmsg').textContent=e.message}}
+async function requestReset(){const b=$('forgotbtn');if(b.disabled)return;b.disabled=true;try{const d=await api('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note||'If the account exists, a reset link has been sent.'}catch(e){$('authmsg').textContent=e.message}finally{setTimeout(()=>{b.disabled=false},60000)}}
+async function resendVerify(){const b=$('resendbtn');if(b.disabled)return;b.disabled=true;try{const d=await api('/auth/resend-verification',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note||'If the account needs verification, a verification link has been sent.'}catch(e){$('authmsg').textContent=e.message}finally{setTimeout(()=>{b.disabled=false},60000)}}
 async function confirmReset(){const pw=$('resetpassword').value;
  if(pw.length<10){$('resetmsg').textContent='Password must be at least 10 characters.';return}
  if(pw!==$('resetconfirm').value){$('resetmsg').textContent='Passwords do not match. Type the same password in both boxes.';return}
@@ -208,8 +208,12 @@ try{await api('/keys/me/'+id,{method:'DELETE'});load(false)}catch(e){alert(e.mes
 async function compare(){try{const d=await api(`/compare?base=${encodeURIComponent($('base').value)}&candidate=${encodeURIComponent($('candidate').value)}`);
 $('compareout').textContent=JSON.stringify(d,null,2)}catch(e){$('compareout').textContent=e.message}}
 async function members(){const org=selectedOrg();if(!org)return;try{const d=await api(`/orgs/${org.id}/members`);
-$('members').innerHTML=d.members.map(m=>`<p>${esc(m.email)} <span class="badge">${esc(m.role)}</span></p>`).join('')}catch(e){}}
-async function addMember(){const org=selectedOrg();try{const d=await api(`/orgs/${org.id}/invites`,{method:'POST',body:JSON.stringify({email:$('memberemail').value,role:$('memberrole').value})});alert(d.email_sent?'Invitation sent':'Invitation created, but email delivery is not configured on this deployment');members()}catch(e){alert(e.message)}}
+let html=d.members.map(m=>`<p>${esc(m.email)} <span class="badge">${esc(m.role)}</span></p>`).join('');
+if(['owner','admin'].includes(org.role)){try{const inv=await api(`/orgs/${org.id}/invites`);const pending=inv.invites.filter(i=>!i.accepted_at&&!i.revoked_at&&i.expires_at>Date.now()/1000);
+html+=pending.map(i=>`<p>${esc(i.email)} <span class="badge">invitation pending</span> <span class="muted">${esc(i.role)}</span> <button class="ghost" onclick="revokeInvite(${i.id})">Revoke invitation</button></p>`).join('')}catch(e){}}
+$('members').innerHTML=html}catch(e){}}
+async function revokeInvite(id){const org=selectedOrg();if(!confirm('Revoke this pending invitation? Its link will stop working.'))return;try{await api(`/orgs/${org.id}/invites/${id}`,{method:'DELETE'});members()}catch(e){alert(e.message)}}
+async function addMember(){const org=selectedOrg();const b=$('addmember');if(b.disabled)return;b.disabled=true;try{const d=await api(`/orgs/${org.id}/invites`,{method:'POST',body:JSON.stringify({email:$('memberemail').value,role:$('memberrole').value})});alert(d.email_sent?'Invitation sent':'Invitation created, but email delivery is not configured on this deployment');await members()}catch(e){alert(e.message)}finally{updateRunAccess()}}
 async function webhooks(){const org=selectedOrg();if(!org)return;if(!['owner','admin'].includes(org.role)){$('webhooks').innerHTML='<p class="muted">Admin role required for webhooks.</p>';return}try{const d=await api(`/orgs/${org.id}/webhooks`);$('webhooks').innerHTML=d.webhooks.map(w=>`<p>${esc(w.url)}<br><span class="badge">${w.is_active?'active':'disabled'}</span> ${esc(w.events.join(', '))}</p>`).join('')}catch(e){}}
 async function makeWebhook(){const org=selectedOrg();try{const d=await api(`/orgs/${org.id}/webhooks`,{method:'POST',body:JSON.stringify({url:$('webhookurl').value,events:['run.finished','run.failed','run.interrupted']})});$('webhooksecret').innerHTML='Save secret now: <code>'+esc(d.secret_once)+'</code>';webhooks()}catch(e){alert(e.message)}}
 async function sendFeedback(){try{const d=await api('/beta/feedback',{method:'POST',body:JSON.stringify({category:$('fbcat').value,message:$('fbmsg').value,page:'/dashboard'})});$('fbout').textContent=d.note;$('fbmsg').value=''}catch(e){$('fbout').textContent=e.message}}
