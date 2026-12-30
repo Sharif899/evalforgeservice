@@ -168,7 +168,7 @@ another user.
 
 - Invite only, 5 to 10 users, free, no paid subscriptions advertised.
 - Email verification, password reset and invitations need production
-  Brevo HTTPS mail and `PUBLIC_BASE_URL` configured and tested
+  Mailjet HTTPS mail and `PUBLIC_BASE_URL` configured and tested
   (Render free blocks SMTP ports). Without that,
   external users cannot verify and therefore cannot submit runs.
 - Dashboard has no run submission form, status polling, results view,
@@ -208,9 +208,10 @@ Invite in two waves, first 3 users, fix blockers, then the rest.
 1. Confirm Render is on the intended commit and `/health`, `/suites`,
    `/dashboard`, `/terms`, `/privacy`, `/refund`, `/contact`,
    `/plans` and `/pricing` are healthy, billing disabled.
-2. `PUBLIC_BASE_URL` is set in `render.yaml`. Create the free Brevo
-   account, verify the sender, and set `BREVO_API_KEY` plus
-   `MAIL_FROM` in the Render dashboard only. Confirm `/health`
+2. `PUBLIC_BASE_URL` is set in `render.yaml`. Create the free
+   Mailjet account, validate the sender by emailed link, and set
+   `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` plus `MAIL_FROM` in the
+   Render dashboard only. Confirm `/health`
    reports `mail_configured: true`. Register a fresh external style
    test account, receive verification, verify, reset password, and
    submit a small run end to end.
@@ -226,7 +227,7 @@ Invite in two waves, first 3 users, fix blockers, then the rest.
 Current shape uses free tier Render and Neon plus free Gemini and
 Groq judge quota, so beta cash hosting can remain zero inside those
 limits. Real costs to confirm before widening: mail provider beyond
-Brevo free (300 emails a day), paid
+Mailjet free (200 emails a day), paid
 hosting or database upgrade, model and judge usage beyond free quota,
 backup storage, monitoring, domain, support time, payment fees and
 Nigeria payout. No paid service is approved by this beta pack.

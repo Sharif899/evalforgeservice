@@ -4,15 +4,18 @@
 
 Set `PUBLIC_BASE_URL` to the public HTTPS origin
 (`https://evalforgeservice.onrender.com` in production, already in
-`render.yaml`). Production mail uses the Brevo HTTPS API: Render
+`render.yaml`). Production mail uses the Mailjet HTTPS API: Render
 free web services block outbound SMTP ports 25, 465 and 587, so
-plain SMTP times out there even with correct credentials. Brevo
-free needs no card and no sending domain. Operator steps: create
-the free Brevo account, verify one sender address by clicking the
-confirmation link Brevo emails to it, create an API key under
-SMTP and API, leave IP blocking for API keys off, then set
-`BREVO_API_KEY` and `MAIL_FROM` (exactly the verified sender) in
-the Render dashboard only, never in chat or git. `GET /health`
+plain SMTP times out there even with correct credentials. Mailjet
+free needs no card and no sending domain, 200 emails a day.
+Operator steps: create the free Mailjet account, validate one
+sender address by clicking the link Mailjet emails to it under
+Account Settings, Senders and Domains, copy the API key and secret
+key from Account Settings, SMTP and SEND API settings, then set
+`MAILJET_API_KEY`, `MAILJET_SECRET_KEY` and `MAIL_FROM` (exactly
+the validated sender) in the Render dashboard only, never in chat
+or git. Brevo HTTPS (`BREVO_API_KEY`) remains a second route if
+its phone verification ever completes. `GET /health`
 then reports `mail_configured: true` without exposing any secret.
 SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
 `SMTP_FROM`, `SMTP_STARTTLS`) remains a fallback for hosts that

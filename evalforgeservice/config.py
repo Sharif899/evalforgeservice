@@ -102,6 +102,8 @@ class Settings:
     smtp_from: str = field(default_factory=lambda: os.environ.get("SMTP_FROM", ""))
     smtp_starttls: bool = field(default_factory=lambda: _bool_env("SMTP_STARTTLS", True))
     brevo_api_key: str = field(default_factory=lambda: os.environ.get("BREVO_API_KEY", ""))
+    mailjet_api_key: str = field(default_factory=lambda: os.environ.get("MAILJET_API_KEY", ""))
+    mailjet_secret_key: str = field(default_factory=lambda: os.environ.get("MAILJET_SECRET_KEY", ""))
     mail_from: str = field(default_factory=lambda: os.environ.get("MAIL_FROM", ""))
     mail_from_name: str = field(default_factory=lambda: os.environ.get("MAIL_FROM_NAME", "EvalForge"))
     log_level: str = field(default_factory=lambda: os.environ.get("LOG_LEVEL", "INFO"))
@@ -111,6 +113,8 @@ class Settings:
         return (self.mail_from or self.smtp_from).strip()
 
     def mail_provider(self) -> str:
+        if self.mailjet_api_key and self.mailjet_secret_key and self.mail_from_address():
+            return "mailjet"
         if self.brevo_api_key and self.mail_from_address():
             return "brevo"
         if self.smtp_host and self.mail_from_address():
