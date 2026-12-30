@@ -14,11 +14,14 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+import uuid
+
+from fastapi import FastAPI, Request
 
 from . import __version__
 from .api import (
     routes_admin,
+    routes_commercial,
     routes_leaderboard,
     routes_public,
     routes_review,
@@ -70,6 +73,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_leaderboard.router)
     app.include_router(routes_review.router)
     app.include_router(routes_admin.router)
+    app.include_router(routes_commercial.router)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        response.headers.setdefault("X-Request-Id", uuid.uuid4().hex)
+        return response
+
     return app
 
 
