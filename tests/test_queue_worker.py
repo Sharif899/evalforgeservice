@@ -37,9 +37,9 @@ def test_worker_finishes_run_and_wipes_key(
     _run_one_job(run_worker)
     detail = client.get(f"/runs/{run_id}").json()
     assert detail["run"]["status"] == "finished"
-    assert detail["run"]["gate"] == "PASS"
+    assert detail["run"]["gate"] == "FAIL"
     assert detail["run"]["done_tasks"] == 6
-    assert detail["gate"]["passed"] is True
+    assert detail["gate"]["passed"] is False  # below 30 result release coverage
     assert detail["gate"]["mean_combined"] == 4.0
     assert detail["results_total"] == 6
     state = app.state.app_state

@@ -39,7 +39,10 @@ class KeyIn(BaseModel):
     name:str=Field(default="api",min_length=1,max_length=200); org_id:int|None=None
 
 def _cookie(resp,token,request):
-    secure=request.url.scheme=="https"
+    host=(request.url.hostname or "").lower()
+    secure=(request.url.scheme=="https"
+            or request.headers.get("x-forwarded-proto")=="https"
+            or host not in ("localhost","127.0.0.1","testserver"))
     resp.set_cookie(acct.SESSION_COOKIE,token,max_age=acct.SESSION_DAYS*86400,httponly=True,samesite="lax",secure=secure,path="/")
 
 @router.post("/auth/register",status_code=201)
@@ -61,10 +64,13 @@ def register(payload:RegisterIn,request:Request,response:Response,session:Sessio
 @router.post("/auth/login")
 def login(payload:LoginIn,request:Request,response:Response,session:Session=Depends(get_db)):
     email=payload.email.strip().lower()
-    if not acct.rate_limit_auth(session,f"login:{email}"):
+    ip=request.client.host if request.client else ""
+    if not acct.rate_limit_auth(session,f"login:{email}") or not acct.rate_limit_auth(session,f"login-ip:{ip}",limit=30):
         raise HTTPException(429,"too many attempts, try later")
     user=session.query(User).filter_by(email=email).first()
-    if user is None or not user.is_active or not acct.verify_password(payload.password,user.password_hash):
+    stored=user.password_hash if user else acct.DUMMY_PASSWORD_HASH
+    password_ok=acct.verify_password(payload.password,stored)
+    if user is None or not user.is_active or not password_ok:
         raise HTTPException(401,"invalid email or password")
     user.last_login_at=time.time(); session.commit()
     token=acct.create_session(session,user); _cookie(response,token,request)
@@ -141,14 +147,21 @@ def members(org_id:int,session:Session=Depends(get_db),user_id:int=Depends(requi
 
 @router.post("/orgs/{org_id}/members",status_code=201)
 def add_member(org_id:int,payload:MemberIn,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
-    if payload.role not in ROLES or payload.role=="owner": raise HTTPException(422,"role must be admin, member or viewer")
+    # Direct addition without consent is disabled. Use invitations,
+    # which bind acceptance to the invited email account.
+    raise HTTPException(403,"use an invitation; members must accept before joining")
+
+@router.delete("/orgs/{org_id}/members/{member_user_id}")
+def remove_member(org_id:int,member_user_id:int,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
     if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
-    target=session.query(User).filter_by(email=payload.email.strip().lower()).first()
-    if target is None: raise HTTPException(404,"that person must register first")
-    if acct.membership(session,org_id,target.id): raise HTTPException(409,"already a member")
-    session.add(Membership(org_id=org_id,user_id=target.id,role=payload.role,created_at=time.time()))
-    acct.audit(session,"member.added",org_id,user_id,detail=f"{target.email} {payload.role}"); session.commit()
-    return {**target.as_dict(),"role":payload.role}
+    m=acct.membership(session,org_id,member_user_id)
+    if m is None: raise HTTPException(404,"member not found")
+    if m.role=="owner": raise HTTPException(409,"organization owner cannot be removed")
+    session.delete(m)
+    for key in session.query(ApiKey).filter_by(org_id=org_id,user_id=member_user_id,is_active=True).all():
+        key.is_active=False; key.revoked_at=time.time()
+    acct.audit(session,"member.removed",org_id,user_id,detail=f"user {member_user_id}"); session.commit()
+    return {"ok":True,"user_id":member_user_id}
 
 @router.patch("/orgs/{org_id}/members/{member_user_id}")
 def set_role(org_id:int,member_user_id:int,payload:RoleIn,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
@@ -207,6 +220,7 @@ def accept_invite(payload:TokenIn,session:Session=Depends(get_db),user_id:int=De
 @router.post("/orgs/{org_id}/webhooks",status_code=201)
 def create_webhook(org_id:int,payload:WebhookIn,session:Session=Depends(get_db),state:AppState=Depends(get_state),user_id:int=Depends(require_session_user)):
     if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    if session.query(WebhookEndpoint).filter_by(org_id=org_id,is_active=True).count()>=10: raise HTTPException(429,"active webhook limit reached")
     events=sorted(set(payload.events))
     if not events or any(e not in EVENTS for e in events): raise HTTPException(422,f"events must be from {list(EVENTS)}")
     try: url=validate_webhook_url(payload.url.strip())
@@ -231,10 +245,11 @@ def disable_webhook(org_id:int,webhook_id:int,session:Session=Depends(get_db),us
 @router.post("/orgs/{org_id}/webhooks/{webhook_id}/test",status_code=202)
 def test_webhook(org_id:int,webhook_id:int,session:Session=Depends(get_db),state:AppState=Depends(get_state),user_id:int=Depends(require_session_user)):
     if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    if not acct.rate_limit_auth(session,f"webhook-test:{org_id}",limit=10,window=60): raise HTTPException(429,"webhook test rate limit reached")
     row=session.query(WebhookEndpoint).filter_by(id=webhook_id,org_id=org_id,is_active=True).first()
     if row is None: raise HTTPException(404,"active webhook not found")
     d=WebhookDelivery(endpoint_id=row.id,event="webhook.test",payload={"event":"webhook.test","org_id":org_id,"created_at":time.time()},status="pending",next_attempt_at=time.time(),created_at=time.time())
-    session.add(d); session.commit(); result=deliver_due(session,state.vault,state.settings,limit=5); session.refresh(d)
+    session.add(d); session.commit(); result=deliver_due(session,state.vault,state.settings,limit=1,endpoint_id=row.id); session.refresh(d)
     return {"delivery":d.as_dict(),"result":result}
 
 @router.get("/orgs/{org_id}/webhook-deliveries")
@@ -251,6 +266,8 @@ def my_keys(session:Session=Depends(get_db),user_id:int=Depends(require_session_
 @router.post("/keys/me",status_code=201)
 def create_key(payload:KeyIn,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
     user=session.get(User,user_id); org=None
+    if not user or not user.email_verified_at: raise HTTPException(403,"verify your email before creating more API keys")
+    if session.query(ApiKey).filter_by(user_id=user_id,is_active=True).count()>=5: raise HTTPException(429,"active API key limit reached; revoke a key first")
     if payload.org_id:
         if acct.require_role(session,payload.org_id,user_id,"member") is None: raise HTTPException(403,"member role required")
         org=session.get(Organization,payload.org_id)

@@ -311,6 +311,20 @@ class KeyUsage(Base):
         }
 
 
+class TenantUsage(Base):
+    """Aggregate tasks per organisation or user per UTC day.
+
+    This is the commercial cap. Per key usage alone can be bypassed
+    by minting more keys, so every submission also books here.
+    """
+
+    __tablename__ = "tenant_usage"
+
+    tenant_key = Column(String(80), primary_key=True)
+    day = Column(String(10), primary_key=True)
+    tasks_submitted = Column(Integer, nullable=False, default=0)
+
+
 ROLES = ("owner", "admin", "member", "viewer")
 ROLE_RANK = {r:i for i,r in enumerate(("viewer","member","admin","owner"))}
 

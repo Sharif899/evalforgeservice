@@ -39,8 +39,8 @@ def test_custom_base_url_rejects_unsafe_hosts(url):
 
 
 def test_custom_base_url_accepts_public_https():
-    assert endpoint_for("custom", "https://example.com/v1/") == (
-        "https://example.com/v1/chat/completions"
+    assert endpoint_for("custom", "https://8.8.8.8/v1/") == (
+        "https://8.8.8.8/v1/chat/completions"
     )
 
 

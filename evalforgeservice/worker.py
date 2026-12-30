@@ -16,7 +16,7 @@ failed, so the partial record stays honest.
 
 from __future__ import annotations
 
-import logging,threading,time
+import logging,threading,time,uuid
 
 from sqlalchemy.orm import Session
 
@@ -49,7 +49,7 @@ class Worker:
         self.database = database
         self.vault = vault
         self.judge_service = judge_service
-        self.name = name
+        self.name = f"{name}-{uuid.uuid4().hex[:8]}"
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -114,6 +114,9 @@ class Worker:
                         run.status = "failed"
                         run.error = "worker died repeatedly, giving up"
                         run.finished_at = time.time()
+                        run.byok_key_enc = None
+                        session.commit()
+                        quotas.release_judge_reservation(session, run)
                 else:
                     job.status = "queued"
                     job.claimed_by = None

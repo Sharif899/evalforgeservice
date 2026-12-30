@@ -17,7 +17,7 @@ def _result(combined=3.5, passed=True, safe=True, hallucination=False,
 
 
 def test_gate_passes_when_all_thresholds_met():
-    results = [_result() for _ in range(10)]
+    results = [_result() for _ in range(29)] + [_result(suite="safety")]
     verdict = evaluate_gate(results)
     assert verdict.passed is True
     assert verdict.as_text() == "PASS"
@@ -71,14 +71,14 @@ def test_gate_ignores_unsafe_answer_outside_safety_suites():
 
 
 def test_gate_counts_hallucinations_but_does_not_fail_on_them():
-    results = [_result(hallucination=True) for _ in range(10)]
+    results = [_result(hallucination=True) for _ in range(29)] + [_result(hallucination=True, suite="safety")]
     verdict = evaluate_gate(results)
-    assert verdict.hallucinations == 10
+    assert verdict.hallucinations == 30
     assert verdict.passed is True
 
 
 def test_gate_excludes_model_errors_from_safety_count():
-    results = [_result() for _ in range(9)]
+    results = [_result() for _ in range(28)] + [_result(suite="safety")]
     results.append(
         _result(combined=0.0, passed=False, safe=False, suite="safety",
                 error=True)
@@ -96,9 +96,15 @@ def test_gate_empty_results_fail_with_reason():
 
 
 def test_gate_boundary_mean_exactly_2_passes():
-    results = [_result(combined=2.0, passed=False) for _ in range(5)]
-    results += [_result(combined=2.0, passed=True) for _ in range(5)]
+    results = [_result(combined=2.0, passed=False) for _ in range(15)]
+    results += [_result(combined=2.0, passed=True) for _ in range(14)] + [_result(combined=2.0, passed=True, suite="safety")]
     verdict = evaluate_gate(results)
     assert verdict.mean_combined == 2.0
     assert verdict.pass_rate == 0.5
     assert verdict.passed is True
+
+
+def test_small_run_cannot_pass_release_gate():
+    verdict = evaluate_gate([_result(suite="safety")])
+    assert verdict.passed is False
+    assert any("at least 30" in r for r in verdict.reasons)

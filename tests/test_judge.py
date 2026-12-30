@@ -97,7 +97,6 @@ def test_judge_api_key_raises_when_nothing_is_available(
 ):
     from evalforgeservice.engine import providers
 
-    monkeypatch.setattr(providers, "_vault_surrogate", lambda connector: None)
     settings = Settings(gemini_api_key="", groq_api_key="")
     with pytest.raises(ModelError, match="no judge key"):
         providers.judge_api_key("gemini", settings)

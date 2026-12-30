@@ -440,7 +440,7 @@ def calibration_workbench_html(data: CalibrationResponse) -> str:
         "recorded.</td></tr>"
     )
     return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>evalforge judge calibration workbench</title>
 <style>
 body {{ font-family: system-ui, sans-serif; background: #FAF9F6; color: #16211A; margin: 2em auto; max-width: 1100px; padding: 0 1em; }}
@@ -452,20 +452,20 @@ th {{ background: #D6F0E3; }} a {{ color: #1A6B45; }}
 <h1>Judge calibration workbench</h1>
 <p>Blind human grades against judge grades, both 0 to 4. A review never changes a stored score; this page measures the judge.</p>
 <p class="verdict"><strong>{html.escape(data.verdict)}</strong>: {html.escape(data.verdict_detail)}</p>
-<table><tr><th>Paired grades</th><th>Reviewed tasks</th><th>Reviewers</th><th>Runs</th><th>Excluded, no judge</th></tr>
-<tr><td>{data.paired_grades}</td><td>{data.reviewed_tasks}</td><td>{data.reviewers}</td><td>{data.runs}</td><td>{data.excluded_without_judge}</td></tr></table>
-<table><tr><th>Exact agreement</th><th>Within one point</th><th>Cohen kappa</th><th>Quadratic weighted kappa</th><th>Pearson r</th></tr>
-<tr><td>{_fmt(data.exact_agreement_rate)}</td><td>{_fmt(data.within_one_agreement_rate)}</td><td>{_fmt(data.cohen_kappa)}</td><td>{_fmt(data.quadratic_weighted_kappa)}</td><td>{_fmt(data.pearson_r)}</td></tr></table>
-<table><tr><th>Mean human</th><th>Mean judge</th><th>Bias, judge minus human</th><th>Mean absolute error</th><th>Root mean square error</th></tr>
-<tr><td>{_fmt(data.mean_human_score)}</td><td>{_fmt(data.mean_judge_score)}</td><td>{_fmt(data.bias)}</td><td>{_fmt(data.mean_absolute_error)}</td><td>{_fmt(data.root_mean_square_error)}</td></tr></table>
+<div class="scroll"><table><tr><th>Paired grades</th><th>Reviewed tasks</th><th>Reviewers</th><th>Runs</th><th>Excluded, no judge</th></tr>
+<tr><td>{data.paired_grades}</td><td>{data.reviewed_tasks}</td><td>{data.reviewers}</td><td>{data.runs}</td><td>{data.excluded_without_judge}</td></tr></table></div>
+<div class="scroll"><table><tr><th>Exact agreement</th><th>Within one point</th><th>Cohen kappa</th><th>Quadratic weighted kappa</th><th>Pearson r</th></tr>
+<tr><td>{_fmt(data.exact_agreement_rate)}</td><td>{_fmt(data.within_one_agreement_rate)}</td><td>{_fmt(data.cohen_kappa)}</td><td>{_fmt(data.quadratic_weighted_kappa)}</td><td>{_fmt(data.pearson_r)}</td></tr></table></div>
+<div class="scroll"><table><tr><th>Mean human</th><th>Mean judge</th><th>Bias, judge minus human</th><th>Mean absolute error</th><th>Root mean square error</th></tr>
+<tr><td>{_fmt(data.mean_human_score)}</td><td>{_fmt(data.mean_judge_score)}</td><td>{_fmt(data.bias)}</td><td>{_fmt(data.mean_absolute_error)}</td><td>{_fmt(data.root_mean_square_error)}</td></tr></table></div>
 <h2>Confusion matrix, rounded categories</h2>
-<table><tr><th></th><th>Judge 0</th><th>Judge 1</th><th>Judge 2</th><th>Judge 3</th><th>Judge 4</th></tr>
-{matrix_rows}</table>
+<div class="scroll"><table><tr><th></th><th>Judge 0</th><th>Judge 1</th><th>Judge 2</th><th>Judge 3</th><th>Judge 4</th></tr>
+{matrix_rows}</table></div>
 <h2>Judge score bands</h2>
-<table><tr><th>Judge category</th><th>Grades</th><th>Mean human</th><th>Mean judge</th><th>Bias</th></tr>
-{band_rows}</table>
+<div class="scroll"><table><tr><th>Judge category</th><th>Grades</th><th>Mean human</th><th>Mean judge</th><th>Bias</th></tr>
+{band_rows}</table></div>
 <h2>Disagreements over one point</h2>
-<table><tr><th>Run</th><th>Task</th><th>Suite</th><th>Language</th><th>Reviewer</th><th>Human</th><th>Judge</th><th>Difference</th><th>Note</th><th>Response</th></tr>
-{disagreement_rows}</table>
+<div class="scroll"><table><tr><th>Run</th><th>Task</th><th>Suite</th><th>Language</th><th>Reviewer</th><th>Human</th><th>Judge</th><th>Difference</th><th>Note</th><th>Response</th></tr>
+{disagreement_rows}</table></div>
 <p><a href="/calibration">Calibration JSON</a> | <a href="/">Leaderboard</a> | <a href="/docs">API docs</a> | <a href="/health">Health</a></p>
 </body></html>"""

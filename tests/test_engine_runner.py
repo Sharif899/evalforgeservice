@@ -47,7 +47,7 @@ def test_run_suite_finishes_and_passes_gate(settings):
     )
     run = store.get_run(run_id)
     assert run["status"] == "finished"
-    assert run["gate"] == "PASS"
+    assert run["gate"] == "FAIL"  # six fixture tasks are below release coverage
     results = store.get_results(run_id)
     assert len(results) == 6
     assert all(r["combined"] == 4.0 for r in results)

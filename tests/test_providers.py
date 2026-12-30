@@ -37,8 +37,8 @@ def test_validate_model_rejects_unknown_provider_and_model():
 def test_endpoint_for_custom_needs_base_url():
     with pytest.raises(ModelError, match="base_url"):
         endpoint_for("custom")
-    assert endpoint_for("custom", "https://example.com/v1/") == (
-        "https://example.com/v1/chat/completions"
+    assert endpoint_for("custom", "https://8.8.8.8/v1/") == (
+        "https://8.8.8.8/v1/chat/completions"
     )
     assert endpoint_for("gemini").startswith("https://generativelanguage")
 

@@ -35,12 +35,12 @@ def _fake_providers(fake_providers):
 
 
 def test_blind_item_hides_model_and_scores(
-    client, submitter_headers, run_worker
+    client, submitter_headers, reviewer_headers, run_worker
 ):
     run_id = _finished_run(client, submitter_headers, run_worker)
     item = client.get(
         f"/runs/{run_id}/review/next?reviewer=ada",
-        headers=submitter_headers,
+        headers=reviewer_headers,
     )
     assert item.status_code == 200
     data = item.json()
@@ -55,12 +55,12 @@ def test_blind_item_hides_model_and_scores(
 
 
 def test_review_agreement_is_computed_against_judge(
-    client, submitter_headers, run_worker
+    client, submitter_headers, reviewer_headers, run_worker
 ):
     run_id = _finished_run(client, submitter_headers, run_worker)
     item = client.get(
         f"/runs/{run_id}/review/next?reviewer=ada",
-        headers=submitter_headers,
+        headers=reviewer_headers,
     ).json()
     agree = client.post(
         f"/runs/{run_id}/reviews",
@@ -68,7 +68,7 @@ def test_review_agreement_is_computed_against_judge(
             "reviewer": "ada", "task_id": item["task_id"],
             "human_score": 4.0, "note": "right",
         },
-        headers=submitter_headers,
+        headers=reviewer_headers,
     )
     assert agree.status_code == 200
     assert agree.json()["agrees_with_judge"] is True
@@ -79,19 +79,19 @@ def test_review_agreement_is_computed_against_judge(
             "reviewer": "ada", "task_id": item["task_id"],
             "human_score": 1.0, "note": "wrong",
         },
-        headers=submitter_headers,
+        headers=reviewer_headers,
     )
     assert disagree.json()["agrees_with_judge"] is False
 
 
 def test_review_never_changes_the_stored_result(
-    client, submitter_headers, run_worker
+    client, submitter_headers, reviewer_headers, run_worker
 ):
     run_id = _finished_run(client, submitter_headers, run_worker)
     before = client.get(f"/runs/{run_id}").json()
     item = client.get(
         f"/runs/{run_id}/review/next?reviewer=ada",
-        headers=submitter_headers,
+        headers=reviewer_headers,
     ).json()
     client.post(
         f"/runs/{run_id}/reviews",
@@ -99,7 +99,7 @@ def test_review_never_changes_the_stored_result(
             "reviewer": "ada", "task_id": item["task_id"],
             "human_score": 0.0, "note": "harsh",
         },
-        headers=submitter_headers,
+        headers=reviewer_headers,
     )
     after = client.get(f"/runs/{run_id}").json()
     before_results = {r["task_id"]: r for r in before["results"]}
@@ -108,13 +108,13 @@ def test_review_never_changes_the_stored_result(
 
 
 def test_review_stats_and_exhaustion(
-    client, submitter_headers, run_worker
+    client, submitter_headers, reviewer_headers, run_worker
 ):
     run_id = _finished_run(client, submitter_headers, run_worker)
     for _ in range(6):
         item = client.get(
             f"/runs/{run_id}/review/next?reviewer=ada",
-            headers=submitter_headers,
+            headers=reviewer_headers,
         ).json()
         client.post(
             f"/runs/{run_id}/reviews",
@@ -122,11 +122,11 @@ def test_review_stats_and_exhaustion(
                 "reviewer": "ada", "task_id": item["task_id"],
                 "human_score": 4.0,
             },
-            headers=submitter_headers,
+            headers=reviewer_headers,
         )
     gone = client.get(
         f"/runs/{run_id}/review/next?reviewer=ada",
-        headers=submitter_headers,
+        headers=reviewer_headers,
     )
     assert gone.status_code == 404
     stats = client.get(
@@ -140,18 +140,18 @@ def test_review_stats_and_exhaustion(
 
 
 def test_review_on_unfinished_run_is_conflict(
-    client, submitter_headers
+    client, submitter_headers, reviewer_headers
 ):
     run_id = _submit(client, submitter_headers).json()["run_id"]
     reply = client.get(
         f"/runs/{run_id}/review/next?reviewer=ada",
-        headers=submitter_headers,
+        headers=reviewer_headers,
     )
     assert reply.status_code == 409
 
 
 def test_review_unknown_task_is_404(
-    client, submitter_headers, run_worker
+    client, submitter_headers, reviewer_headers, run_worker
 ):
     run_id = _finished_run(client, submitter_headers, run_worker)
     reply = client.post(
@@ -160,7 +160,7 @@ def test_review_unknown_task_is_404(
             "reviewer": "ada", "task_id": "NOPE-1",
             "human_score": 3.0,
         },
-        headers=submitter_headers,
+        headers=reviewer_headers,
     )
     assert reply.status_code == 404
 

@@ -26,7 +26,7 @@ from ..database import Database
 from ..engine import providers
 from ..engine.gates import evaluate_gate
 from ..engine.tasks import suite_version
-from ..dbmodels import ApiKey, Job, Run
+from ..dbmodels import ApiKey, Job, Run, User
 from ..schemas import (
     GateSummary,
     RunDetailResponse,
@@ -111,6 +111,15 @@ def submit_run(session: Session, settings: Settings, database: Database,
     replay = _replay(session, key_row, idempotency_key, payload)
     if replay is not None:
         return replay
+    if getattr(key_row, "user_id", None) and not key_row.is_admin:
+        owner = session.get(User, key_row.user_id)
+        if owner is None or not owner.is_active:
+            raise HTTPException(status_code=403, detail="account is not active")
+        if not owner.email_verified_at:
+            raise HTTPException(
+                status_code=403,
+                detail="verify your email before submitting evaluation runs",
+            )
     recent = (
         session.query(Run)
         .filter(
@@ -183,11 +192,26 @@ def submit_run(session: Session, settings: Settings, database: Database,
             detail="the provider rejected the model key. Check the key "
             "and the provider, then submit again.",
         )
+    tenant_key = quotas.tenant_key_for(key_row)
+    tenant_cap = max(settings.default_key_daily_task_cap,
+                     key_row.daily_task_cap)
+    if not quotas.reserve_tenant_tasks_capped(
+        session, tenant_key, len(tasks), tenant_cap
+    ):
+        used = quotas.tenant_tasks_today(session, tenant_key)
+        raise HTTPException(
+            status_code=429,
+            detail=f"daily task cap reached for this workspace: {used} of "
+            f"{tenant_cap} tasks already submitted today, this run needs "
+            f"{len(tasks)} more. Creating more API keys does not raise "
+            "the workspace cap.",
+        )
     judge_reserved = 0
     if payload.judge:
         if not quotas.reserve_judge_calls(
             session, settings.judge_daily_cap, len(tasks)
         ):
+            quotas.release_tenant_tasks(session, tenant_key, len(tasks))
             remaining = judge_service.usage()["remaining"]
             raise HTTPException(
                 status_code=429,
@@ -215,6 +239,7 @@ def submit_run(session: Session, settings: Settings, database: Database,
                 )
             )
             session.commit()
+        quotas.release_tenant_tasks(session, tenant_key, len(tasks))
         used_today = quotas.key_tasks_today(session, key_row.id)
         raise HTTPException(
             status_code=429,

@@ -14,6 +14,18 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
       - key: JUDGE_DAILY_CAP
         value: "400"
       - key: WORKER_ENABLED

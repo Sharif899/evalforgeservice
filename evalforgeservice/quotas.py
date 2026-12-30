@@ -19,7 +19,7 @@ from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .dbmodels import JudgeQuota, KeyUsage, Run
+from .dbmodels import JudgeQuota, KeyUsage, Run, TenantUsage
 
 
 def today_utc() -> str:
@@ -221,3 +221,54 @@ def release_judge_reservation(session: Session, run: Run) -> int:
         )
     session.commit()
     return amount
+
+
+def tenant_key_for(key_row) -> str:
+    if getattr(key_row, "org_id", None):
+        return f"org:{key_row.org_id}"
+    if getattr(key_row, "user_id", None):
+        return f"user:{key_row.user_id}"
+    return f"key:{key_row.id}"
+
+
+def tenant_tasks_today(session: Session, tenant_key: str) -> int:
+    row = session.get(TenantUsage, (tenant_key, today_utc()))
+    return row.tasks_submitted if row is not None else 0
+
+
+def reserve_tenant_tasks_capped(session: Session, tenant_key: str,
+                                tasks: int, cap: int) -> bool:
+    """Atomically book aggregate tenant tasks, or book nothing."""
+    day = today_utc()
+    if session.get(TenantUsage, (tenant_key, day)) is None:
+        session.add(TenantUsage(tenant_key=tenant_key, day=day,
+                                tasks_submitted=0))
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+    result = session.execute(
+        update(TenantUsage)
+        .where(
+            TenantUsage.tenant_key == tenant_key,
+            TenantUsage.day == day,
+            TenantUsage.tasks_submitted + tasks <= cap,
+        )
+        .values(tasks_submitted=TenantUsage.tasks_submitted + tasks)
+    )
+    session.commit()
+    return result.rowcount == 1
+
+
+def release_tenant_tasks(session: Session, tenant_key: str,
+                         tasks: int) -> None:
+    session.execute(
+        update(TenantUsage)
+        .where(
+            TenantUsage.tenant_key == tenant_key,
+            TenantUsage.day == today_utc(),
+            TenantUsage.tasks_submitted >= tasks,
+        )
+        .values(tasks_submitted=TenantUsage.tasks_submitted - tasks)
+    )
+    session.commit()

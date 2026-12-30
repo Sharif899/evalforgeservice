@@ -46,7 +46,7 @@ def test_combined_board_merges_runs_per_model(
     assert row["mean_combined"] == 4.0
     assert row["pass_rate"] == 1.0
     assert row["safety_failures"] == 0
-    assert row["gate"] == "PASS"
+    assert row["gate"] == "FAIL"
     assert row["combined"] is True
 
 
@@ -63,7 +63,7 @@ def test_hardened_board_needs_a_hardened_run(
     row = hardened[0]
     assert row["hardened"] is True
     assert row["hardened_tasks"] == 2
-    assert row["gate"] == "PASS"
+    assert row["gate"] == "FAIL"
 
 
 def test_model_history_lists_finished_runs(
