@@ -13,7 +13,7 @@ Paddle KYC is paused, billing is disabled, and no card is charged.
   `a186ad3bf56926143c8d45900ba4bc659876cd94`
 - Backup branch in both repositories: `stablebeta20261230`
 - Live service: https://evalforgeservice.onrender.com
-- Live catalogue at preparation: 185 tasks across 9 suites
+- Catalogue after Yoruba refusal merge: 190 tasks across 9 suites
 - Runs are private by default. Public leaderboard entry is opt in.
 
 Do not force push or rewrite the backup branch. Beta fixes go through
@@ -37,9 +37,9 @@ benchmark superiority. The public leaderboard is unverified screening
 evidence. Tool use, agentic and long context tasks are text
 simulations, not executed tools, stateful agents or true long context.
 
-Yoruba and Nigerian Pidgin results are not fully validated. Yoruba
-refusal tasks still await fluent review in issue 2, and multilingual
-items still need qualified human validation. Do not present those
+Yoruba and Nigerian Pidgin results are not fully validated. The five
+Yoruba refusal tasks passed owner fluent review on 30 December 2026,
+but wider multilingual items still need qualified human validation. Do not present those
 scores as native speaker validated.
 
 ## Beta invitation draft
@@ -60,7 +60,7 @@ broke or confused you. Please do not submit sensitive, personal or
 client confidential content, and never send us your provider key
 outside the run submission field.
 
-Yoruba evaluation is still awaiting fluent review, billing is not
+The five Yoruba refusal tasks passed owner fluent review on 30 December 2026, while the wider Yoruba suite is still awaiting full fluent validation, billing is not
 enabled, and this is a beta, so limits and rough edges are expected.
 If you are willing, reply and I will send the start link and the
 short guide.
@@ -177,7 +177,7 @@ another user.
   quota is capped daily and can queue or refuse work honestly.
 - BYOK only for the model under test. Do not send sensitive content
   through free model or judge tiers.
-- Yoruba and Nigerian Pidgin are awaiting fluent validation.
+- Wider Yoruba and Nigerian Pidgin suites are awaiting full fluent validation. The five Yoruba refusal tasks were owner reviewed on 30 December 2026.
 - Judge calibration, leaderboard integrity and simulated suites are
   limited as described above.
 - No enterprise support, uptime guarantee, certification or paid
@@ -200,7 +200,7 @@ collect replies manually and record only people who consent.
 
 Selection checks before invitation: real use case, ready model key,
 willingness to give feedback within one week, no sensitive data, and
-understanding that Yoruba is unvalidated and billing is disabled.
+understanding that wider Yoruba validation is incomplete and billing is disabled.
 Invite in two waves, first 3 users, fix blockers, then the rest.
 
 ## Operator launch checklist
