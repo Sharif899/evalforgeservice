@@ -109,7 +109,7 @@ def confirm_reset(payload:ResetIn,session:Session=Depends(get_db)):
     if user is None: raise HTTPException(400,"reset link is invalid or expired")
     user.password_hash=acct.hash_password(payload.password); user.email_verified_at=user.email_verified_at or time.time()
     acct.revoke_user_sessions(session,user.id); acct.audit(session,"account.password_reset",None,user.id); session.commit()
-    return {"ok":True,"note":"Password changed. Sign in again."}
+    return {"ok":True,"email":user.email,"note":"Password changed. Sign in again."}
 
 @router.post("/auth/logout")
 def logout(response:Response,session:Session=Depends(get_db),evalforge_session:str|None=Cookie(default=None)):
