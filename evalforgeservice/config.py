@@ -33,6 +33,28 @@ def _bool_env(name: str, default: bool) -> bool:
     return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
+def _public_base_url() -> str:
+    """Origin used in emailed account links.
+
+    An explicit PUBLIC_BASE_URL wins, except a localhost value on a
+    hosted deployment: render.yaml declares the production origin,
+    but a service created before that declaration, or never synced
+    from the blueprint, has no such variable and would otherwise
+    email links to http://localhost:8000, which cannot load on the
+    recipient phone. Render injects RENDER_EXTERNAL_URL at runtime,
+    so use it whenever the explicit value is missing, blank or
+    loopback. Local development keeps the localhost default.
+    """
+    explicit = os.environ.get("PUBLIC_BASE_URL", "").strip().rstrip("/")
+    hosted = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    loopback = explicit.startswith(
+        ("http://localhost", "https://localhost",
+         "http://127.0.0.1", "https://127.0.0.1"))
+    if explicit and not (hosted and loopback):
+        return explicit
+    return hosted or explicit or "http://localhost:8000"
+
+
 @dataclass
 class Settings:
     """All service settings, from the environment unless overridden."""
@@ -94,7 +116,7 @@ class Settings:
     worker_name: str = field(
         default_factory=lambda: os.environ.get("WORKER_NAME", "inprocess")
     )
-    public_base_url: str = field(default_factory=lambda: os.environ.get("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/"))
+    public_base_url: str = field(default_factory=_public_base_url)
     smtp_host: str = field(default_factory=lambda: os.environ.get("SMTP_HOST", ""))
     smtp_port: int = field(default_factory=lambda: _int_env("SMTP_PORT", 587))
     smtp_username: str = field(default_factory=lambda: os.environ.get("SMTP_USERNAME", ""))
@@ -117,6 +139,8 @@ class Settings:
         # settings are stripped once here, for env values and for
         # direct overrides alike. Whitespace only values become empty
         # and therefore honestly unconfigured.
+        if isinstance(self.public_base_url, str):
+            self.public_base_url = self.public_base_url.strip().rstrip("/")
         for name in (
             "smtp_host",
             "smtp_username",
