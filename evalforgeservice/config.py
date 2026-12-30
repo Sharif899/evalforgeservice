@@ -128,6 +128,7 @@ class Settings:
     mailjet_secret_key: str = field(default_factory=lambda: os.environ.get("MAILJET_SECRET_KEY", ""))
     mail_from: str = field(default_factory=lambda: os.environ.get("MAIL_FROM", ""))
     mail_from_name: str = field(default_factory=lambda: os.environ.get("MAIL_FROM_NAME", "EvalForge"))
+    mail_reply_to: str = field(default_factory=lambda: os.environ.get("MAIL_REPLY_TO", ""))
     log_level: str = field(default_factory=lambda: os.environ.get("LOG_LEVEL", "INFO"))
     pdf_font_path: str = field(default_factory=lambda: os.environ.get("EVALFORGE_PDF_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
     webhook_timeout_seconds: float = field(default_factory=lambda: _float_env("WEBHOOK_TIMEOUT_SECONDS", 10.0))
@@ -151,6 +152,7 @@ class Settings:
             "mailjet_secret_key",
             "mail_from",
             "mail_from_name",
+            "mail_reply_to",
         ):
             value = getattr(self, name)
             if isinstance(value, str):

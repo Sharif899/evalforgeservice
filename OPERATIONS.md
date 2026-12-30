@@ -32,6 +32,13 @@ one is logged as `mail_failed` with `missing_message_id`, and other
 Mailjet refusals log the safe error code, redacted error text and
 related field so account or sender restrictions are diagnosable from
 Render logs without exposing keys, recipients or message bodies.
+Optional `MAIL_REPLY_TO` sets the Reply-To header on Mailjet,
+Brevo and SMTP mail. Set it to a real inbox when `MAIL_FROM`
+moves to an authenticated sending subdomain with no mailbox, for
+example `support@evalforge.osogborent.com` sending with replies
+routed to the operator Gmail. It accepts a bare address or
+`Name <address>`; a malformed value is omitted rather than
+breaking verification or reset delivery.
 Mail keys, sender values and SMTP credentials are stripped of
 surrounding paste whitespace at startup, so a stray space or
 newline from a dashboard paste cannot turn a correct credential

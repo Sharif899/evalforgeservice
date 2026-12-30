@@ -181,3 +181,68 @@ def test_fresh_register_verify_link_dashboard_route(client, monkeypatch):
     assert verified.json()["user"]["email_verified"] is True
     assert client.post(
         "/auth/verify-email", json={"token": token}).status_code == 400
+
+
+def test_mailjet_reply_to_is_included_and_stripped():
+    settings = Settings(
+        mailjet_api_key="test-api-key", mailjet_secret_key="test-secret",
+        mail_from="support@evalforge.example.com",
+        mail_reply_to="  Sherif Olabode <sherifolabode@gmail.com>\n",
+    )
+    assert settings.mail_reply_to == (
+        "Sherif Olabode <sherifolabode@gmail.com>")
+    message = mail.mailjet_payload(
+        settings, "ada@example.com", "Verify", "body")["Messages"][0]
+    assert message["ReplyTo"] == {
+        "Email": "sherifolabode@gmail.com", "Name": "Sherif Olabode"}
+
+
+def test_brevo_reply_to_bare_address():
+    settings = Settings(
+        brevo_api_key="test-key", mail_from="support@example.com",
+        mail_reply_to=" sherifolabode@gmail.com ",
+    )
+    payload = mail.brevo_payload(
+        settings, "ada@example.com", "Verify", "body")
+    assert payload["replyTo"] == {"email": "sherifolabode@gmail.com"}
+
+
+def test_smtp_reply_to_header(monkeypatch):
+    settings = Settings(
+        mailjet_api_key="", mailjet_secret_key="", brevo_api_key="",
+        mail_from="support@example.com", smtp_host="smtp.example.com",
+        smtp_starttls=False,
+        mail_reply_to="Sherif Olabode <sherifolabode@gmail.com>",
+    )
+    sent = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def send_message(self, msg):
+            sent["msg"] = msg
+
+    monkeypatch.setattr(mail.smtplib, "SMTP", FakeSMTP)
+    assert mail.send_email(
+        settings, "ada@example.com", "Verify", "body") is True
+    assert sent["msg"]["Reply-To"] == (
+        "Sherif Olabode <sherifolabode@gmail.com>")
+
+
+def test_reply_to_unset_or_malformed_is_omitted():
+    for value in ("", "  ", "not-an-address", "Name <missing-at>"):
+        settings = Settings(
+            mail_from="support@example.com", mail_reply_to=value)
+        message = mail.mailjet_payload(
+            settings, "ada@example.com", "Verify", "body")["Messages"][0]
+        assert "ReplyTo" not in message
+        payload = mail.brevo_payload(
+            settings, "ada@example.com", "Verify", "body")
+        assert "replyTo" not in payload

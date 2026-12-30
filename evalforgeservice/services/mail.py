@@ -40,29 +40,60 @@ def _sender_parts(raw_from, default_name):
     return (name or default_name or "EvalForge"), address.strip()
 
 
+def _reply_to_parts(settings):
+    """Optional Reply-To identity, or None when unset or malformed.
+
+    MAIL_REPLY_TO accepts a bare address or "Name <address>". A
+    malformed value is omitted rather than breaking delivery of
+    verification and reset mail. This lets a future authenticated
+    sending subdomain (which has no inbox) route human replies to
+    a real mailbox.
+    """
+    raw = getattr(settings, "mail_reply_to", "") or ""
+    name, address = parseaddr(raw.strip())
+    address = address.strip()
+    if not address or "@" not in address or " " in address:
+        return None
+    return name.strip(), address
+
+
 def brevo_payload(settings, to, subject, body):
     name, address = _sender_parts(settings.mail_from_address(),
                                   settings.mail_from_name)
-    return {
+    payload = {
         "sender": {"name": name, "email": address},
         "to": [{"email": to}],
         "subject": subject,
         "textContent": body,
     }
+    reply_to = _reply_to_parts(settings)
+    if reply_to:
+        reply_name, reply_address = reply_to
+        payload["replyTo"] = {"email": reply_address}
+        if reply_name:
+            payload["replyTo"]["name"] = reply_name
+    return payload
 
 
 def mailjet_payload(settings, to, subject, body):
     name, address = _sender_parts(settings.mail_from_address(),
                                   settings.mail_from_name)
+    message = {
+        "From": {"Email": address, "Name": name},
+        "To": [{"Email": to}],
+        "Subject": subject,
+        "TextPart": body,
+    }
+    reply_to = _reply_to_parts(settings)
+    if reply_to:
+        reply_name, reply_address = reply_to
+        message["ReplyTo"] = {"Email": reply_address}
+        if reply_name:
+            message["ReplyTo"]["Name"] = reply_name
     return {
         "SandboxMode": False,
         "AdvanceErrorHandling": True,
-        "Messages": [{
-            "From": {"Email": address, "Name": name},
-            "To": [{"Email": to}],
-            "Subject": subject,
-            "TextPart": body,
-        }],
+        "Messages": [message],
     }
 
 
@@ -204,6 +235,12 @@ def _send_brevo(settings, to, subject, body):
 def _send_smtp(settings, to, subject, body):
     msg = EmailMessage()
     msg["From"] = settings.mail_from_address()
+    reply_to = _reply_to_parts(settings)
+    if reply_to:
+        reply_name, reply_address = reply_to
+        msg["Reply-To"] = (
+            f"{reply_name} <{reply_address}>" if reply_name
+            else reply_address)
     msg["To"] = to
     msg["Subject"] = subject
     msg.set_content(body)
