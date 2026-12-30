@@ -323,7 +323,8 @@ class User(Base):
     is_active=Column(Boolean,nullable=False,default=True)
     created_at=Column(Float,nullable=False)
     last_login_at=Column(Float,nullable=True)
-    def as_dict(self): return {"id":self.id,"email":self.email,"display_name":self.display_name,"created_at":self.created_at}
+    email_verified_at=Column(Float,nullable=True)
+    def as_dict(self): return {"id":self.id,"email":self.email,"display_name":self.display_name,"created_at":self.created_at,"email_verified":bool(self.email_verified_at),"email_verified_at":self.email_verified_at}
 
 class Organization(Base):
     __tablename__="organizations"
@@ -359,6 +360,60 @@ class AuthAttempt(Base):
     created_at=Column(Float,nullable=False,index=True)
 
 
+class AuthToken(Base):
+    """Hashed single use email verification or password reset token."""
+    __tablename__="auth_tokens"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    user_id=Column(Integer,ForeignKey("users.id"),nullable=False,index=True)
+    purpose=Column(String(30),nullable=False,index=True)
+    token_hash=Column(String(128),nullable=False,unique=True,index=True)
+    created_at=Column(Float,nullable=False)
+    expires_at=Column(Float,nullable=False)
+    used_at=Column(Float,nullable=True)
+
+class OrganizationInvite(Base):
+    __tablename__="organization_invites"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    org_id=Column(Integer,ForeignKey("organizations.id"),nullable=False,index=True)
+    email=Column(String(320),nullable=False,index=True)
+    role=Column(String(20),nullable=False,default="member")
+    token_hash=Column(String(128),nullable=False,unique=True,index=True)
+    invited_by_user_id=Column(Integer,ForeignKey("users.id"),nullable=True)
+    created_at=Column(Float,nullable=False)
+    expires_at=Column(Float,nullable=False)
+    accepted_at=Column(Float,nullable=True)
+    revoked_at=Column(Float,nullable=True)
+    def as_dict(self):
+        status="accepted" if self.accepted_at else "revoked" if self.revoked_at else "expired" if self.expires_at<__import__("time").time() else "pending"
+        return {"id":self.id,"org_id":self.org_id,"email":self.email,"role":self.role,"status":status,"created_at":self.created_at,"expires_at":self.expires_at,"accepted_at":self.accepted_at,"revoked_at":self.revoked_at}
+
+class WebhookEndpoint(Base):
+    __tablename__="webhook_endpoints"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    org_id=Column(Integer,ForeignKey("organizations.id"),nullable=False,index=True)
+    created_by_user_id=Column(Integer,ForeignKey("users.id"),nullable=True)
+    url=Column(String(1000),nullable=False)
+    events=Column(JSON,nullable=False,default=list)
+    secret_enc=Column(Text,nullable=False)
+    is_active=Column(Boolean,nullable=False,default=True)
+    created_at=Column(Float,nullable=False)
+    def as_dict(self): return {"id":self.id,"org_id":self.org_id,"url":self.url,"events":self.events or [],"is_active":bool(self.is_active),"created_at":self.created_at}
+
+class WebhookDelivery(Base):
+    __tablename__="webhook_deliveries"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    endpoint_id=Column(Integer,ForeignKey("webhook_endpoints.id"),nullable=False,index=True)
+    event=Column(String(80),nullable=False,index=True)
+    payload=Column(JSON,nullable=False,default=dict)
+    status=Column(String(20),nullable=False,default="pending",index=True)
+    attempts=Column(Integer,nullable=False,default=0)
+    next_attempt_at=Column(Float,nullable=False,index=True)
+    last_status_code=Column(Integer,nullable=True)
+    last_error=Column(String(500),nullable=True)
+    created_at=Column(Float,nullable=False)
+    delivered_at=Column(Float,nullable=True)
+    def as_dict(self): return {"id":self.id,"endpoint_id":self.endpoint_id,"event":self.event,"payload":self.payload,"status":self.status,"attempts":self.attempts,"next_attempt_at":self.next_attempt_at,"last_status_code":self.last_status_code,"last_error":self.last_error,"created_at":self.created_at,"delivered_at":self.delivered_at}
+
 __all__ = [
     "Base",
     "ApiKey",
@@ -368,7 +423,7 @@ __all__ = [
     "Review",
     "AuditEvent",
     "JudgeQuota",
-    "KeyUsage","User","Organization","Membership","UserSession","AuthAttempt","ROLES","ROLE_RANK",
+    "KeyUsage","User","Organization","Membership","UserSession","AuthAttempt","AuthToken","OrganizationInvite","WebhookEndpoint","WebhookDelivery","ROLES","ROLE_RANK",
     "RUN_STATUSES",
     "JOB_STATUSES",
     "CONFIGS",

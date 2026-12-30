@@ -24,10 +24,10 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 206 passed and 1 skipped, rerun 30 December 2026 |
+| Automated tests | 214 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 180 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 28 tasks, Nigerian Pidgin 27 tasks |
-| Python code | 10,150 lines across the service package and the test suite |
+| Python code | 10,568 lines across the service package and the test suite |
 | Live service | https://evalforgeservice.onrender.com |
 | Database | Neon free tier since 28 December 2026, named in `render.yaml` |
 | Paid services | None in the design |
@@ -418,7 +418,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **206 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **214 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -438,7 +438,7 @@ Two minutes, no key needed:
 2. Open https://evalforgeservice.onrender.com/suites and confirm 180 tasks across nine suites.
 3. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including the thin data rules.
 4. Open https://evalforgeservice.onrender.com/docs and inspect the run submission schema.
-5. Clone the repository and run the test command above. Expect 206 passed and 1 skipped.
+5. Clone the repository and run the test command above. Expect 214 passed and 1 skipped.
 
 ## Roadmap
 
@@ -471,3 +471,7 @@ If evalforgeservice helps your evaluation work, star the repository so other eva
 ## Paid Evaluation Help
 
 I offer paid AI evaluation audits with a fixed scope and a written report. Contact sherifolabode@gmail.com with your model feature, current scoring method and timeline.
+
+![EvalForge dashboard preview](assets/dashboard-preview.svg)
+
+Dashboard preview uses empty state labels, not customer data. Commercial operations, email, webhooks, logging, load checks and backup drills are documented in [OPERATIONS.md](OPERATIONS.md). Email verification, password reset and organisation invitations use hashed single use tokens. Webhooks are signed and retried. PDF reports embed a Unicode font for Yoruba diacritics. Billing remains disabled with no fake checkout.

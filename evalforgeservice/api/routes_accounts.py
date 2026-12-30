@@ -1,14 +1,16 @@
 """Accounts, organisations, self service keys, usage and audit."""
 from __future__ import annotations
-import time
+import secrets,time
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .. import quotas
-from ..dbmodels import ApiKey, AuditEvent, KeyUsage, Membership, Organization, Result, Run, User, UserSession, ROLES
+from ..dbmodels import ApiKey, AuditEvent, KeyUsage, Membership, Organization, OrganizationInvite, Result, Run, User, UserSession, WebhookDelivery, WebhookEndpoint, ROLES
 from ..security import hash_api_key
 from ..services import accounts as acct
-from .deps import get_db, require_session_user
+from .deps import AppState,get_db,get_state,require_session_user
+from ..services.mail import send_email
+from ..services.webhooks import EVENTS,deliver_due,validate_webhook_url
 
 router=APIRouter(tags=["accounts"])
 
@@ -23,6 +25,16 @@ class MemberIn(BaseModel):
     email:str=Field(max_length=320); role:str="member"
 class RoleIn(BaseModel):
     role:str
+class TokenIn(BaseModel):
+    token:str=Field(min_length=10,max_length=300)
+class EmailIn(BaseModel):
+    email:str=Field(max_length=320)
+class ResetIn(BaseModel):
+    token:str=Field(min_length=10,max_length=300); password:str=Field(min_length=10,max_length=200)
+class InviteIn(BaseModel):
+    email:str=Field(max_length=320); role:str="member"
+class WebhookIn(BaseModel):
+    url:str=Field(max_length=1000); events:list[str]=Field(default_factory=lambda:["run.finished","run.failed","run.interrupted"])
 class KeyIn(BaseModel):
     name:str=Field(default="api",min_length=1,max_length=200); org_id:int|None=None
 
@@ -31,7 +43,7 @@ def _cookie(resp,token,request):
     resp.set_cookie(acct.SESSION_COOKIE,token,max_age=acct.SESSION_DAYS*86400,httponly=True,samesite="lax",secure=secure,path="/")
 
 @router.post("/auth/register",status_code=201)
-def register(payload:RegisterIn,request:Request,response:Response,session:Session=Depends(get_db)):
+def register(payload:RegisterIn,request:Request,response:Response,session:Session=Depends(get_db),state:AppState=Depends(get_state)):
     email=payload.email.strip().lower()
     if "@" not in email or "." not in email.split("@")[-1]:
         raise HTTPException(422,"valid email required")
@@ -40,8 +52,10 @@ def register(payload:RegisterIn,request:Request,response:Response,session:Sessio
     if session.query(User).filter_by(email=email).first():
         raise HTTPException(409,"account already exists, sign in")
     user,org,key,plain=acct.register(session,email,payload.password,payload.display_name,payload.org_name)
+    verify_token=acct.issue_auth_token(session,user,"verify_email")
+    sent=send_email(state.settings,email,"Verify your EvalForge email",f"Verify your email: {state.settings.public_base_url}/dashboard?verify_token={verify_token}\nThis link expires in 24 hours. If you did not register, ignore this message.")
     token=acct.create_session(session,user); _cookie(response,token,request)
-    return {"user":user.as_dict(),"organization":org.as_dict(),"role":"owner",
+    return {"user":user.as_dict(),"organization":org.as_dict(),"role":"owner","email_verification_sent":sent,
             "api_key_once":plain,"note":"Save this API key now. It is shown once."}
 
 @router.post("/auth/login")
@@ -55,6 +69,41 @@ def login(payload:LoginIn,request:Request,response:Response,session:Session=Depe
     user.last_login_at=time.time(); session.commit()
     token=acct.create_session(session,user); _cookie(response,token,request)
     return {"user":user.as_dict(),"organizations":acct.orgs_for_user(session,user.id)}
+
+@router.post("/auth/verify-email")
+def verify_email(payload:TokenIn,session:Session=Depends(get_db)):
+    user=acct.consume_auth_token(session,payload.token,"verify_email")
+    if user is None: raise HTTPException(400,"verification link is invalid or expired")
+    user.email_verified_at=time.time(); acct.audit(session,"account.email_verified",None,user.id); session.commit()
+    return {"ok":True,"user":user.as_dict()}
+
+@router.post("/auth/resend-verification")
+def resend_verification(payload:EmailIn,request:Request,session:Session=Depends(get_db),state:AppState=Depends(get_state)):
+    email=payload.email.strip().lower()
+    if not acct.rate_limit_auth(session,f"verify:{email}",limit=5): raise HTTPException(429,"too many attempts, try later")
+    user=session.query(User).filter_by(email=email).first(); sent=False
+    if user and user.is_active and not user.email_verified_at:
+        token=acct.issue_auth_token(session,user,"verify_email")
+        sent=send_email(state.settings,email,"Verify your EvalForge email",f"Verify your email: {state.settings.public_base_url}/dashboard?verify_token={token}\nThis link expires in 24 hours.")
+    return {"ok":True,"email_sent":sent,"note":"If the account needs verification and mail is configured, a link has been sent."}
+
+@router.post("/auth/password-reset/request")
+def request_reset(payload:EmailIn,request:Request,session:Session=Depends(get_db),state:AppState=Depends(get_state)):
+    email=payload.email.strip().lower()
+    if not acct.rate_limit_auth(session,f"reset:{email}",limit=5): raise HTTPException(429,"too many attempts, try later")
+    user=session.query(User).filter_by(email=email).first(); sent=False
+    if user and user.is_active:
+        token=acct.issue_auth_token(session,user,"password_reset")
+        sent=send_email(state.settings,email,"Reset your EvalForge password",f"Reset your password: {state.settings.public_base_url}/dashboard?reset_token={token}\nThis link expires in 1 hour. If you did not request it, ignore this message.")
+    return {"ok":True,"email_sent":sent,"note":"If the account exists and mail is configured, a reset link has been sent."}
+
+@router.post("/auth/password-reset/confirm")
+def confirm_reset(payload:ResetIn,session:Session=Depends(get_db)):
+    user=acct.consume_auth_token(session,payload.token,"password_reset")
+    if user is None: raise HTTPException(400,"reset link is invalid or expired")
+    user.password_hash=acct.hash_password(payload.password); user.email_verified_at=user.email_verified_at or time.time()
+    acct.revoke_user_sessions(session,user.id); acct.audit(session,"account.password_reset",None,user.id); session.commit()
+    return {"ok":True,"note":"Password changed. Sign in again."}
 
 @router.post("/auth/logout")
 def logout(response:Response,session:Session=Depends(get_db),evalforge_session:str|None=Cookie(default=None)):
@@ -112,6 +161,87 @@ def set_role(org_id:int,member_user_id:int,payload:RoleIn,session:Session=Depend
         if owners<=1: raise HTTPException(409,"an organization needs an owner")
     m.role=payload.role; acct.audit(session,"member.role",org_id,user_id,detail=f"user {member_user_id} {payload.role}"); session.commit()
     return {"user_id":member_user_id,"role":payload.role}
+
+@router.post("/orgs/{org_id}/invites",status_code=201)
+def invite_member(org_id:int,payload:InviteIn,session:Session=Depends(get_db),state:AppState=Depends(get_state),user_id:int=Depends(require_session_user)):
+    if payload.role not in ROLES or payload.role=="owner": raise HTTPException(422,"role must be admin, member or viewer")
+    if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    email=payload.email.strip().lower()
+    if "@" not in email or "." not in email.split("@")[-1]: raise HTTPException(422,"valid email required")
+    existing=session.query(User).filter_by(email=email).first()
+    if existing and acct.membership(session,org_id,existing.id): raise HTTPException(409,"already a member")
+    for old in session.query(OrganizationInvite).filter_by(org_id=org_id,email=email,accepted_at=None,revoked_at=None).all(): old.revoked_at=time.time()
+    plain=secrets.token_urlsafe(32); now=time.time()
+    invite=OrganizationInvite(org_id=org_id,email=email,role=payload.role,token_hash=hash_api_key(plain),invited_by_user_id=user_id,created_at=now,expires_at=now+7*86400)
+    session.add(invite); session.flush(); org=session.get(Organization,org_id)
+    sent=send_email(state.settings,email,f"Invitation to {org.name} on EvalForge",f"You were invited as {payload.role}. Register or sign in with {email}, then accept: {state.settings.public_base_url}/dashboard?invite_token={plain}\nThis invitation expires in 7 days.")
+    acct.audit(session,"member.invited",org_id,user_id,detail=f"{email} {payload.role}"); session.commit()
+    return {**invite.as_dict(),"email_sent":sent}
+
+@router.get("/orgs/{org_id}/invites")
+def list_invites(org_id:int,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
+    if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    rows=session.query(OrganizationInvite).filter_by(org_id=org_id).order_by(OrganizationInvite.id.desc()).limit(100).all()
+    return {"invites":[r.as_dict() for r in rows]}
+
+@router.delete("/orgs/{org_id}/invites/{invite_id}")
+def revoke_invite(org_id:int,invite_id:int,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
+    if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    invite=session.query(OrganizationInvite).filter_by(id=invite_id,org_id=org_id).first()
+    if invite is None: raise HTTPException(404,"invite not found")
+    if not invite.accepted_at: invite.revoked_at=time.time()
+    acct.audit(session,"member.invite_revoked",org_id,user_id,detail=invite.email); session.commit(); return invite.as_dict()
+
+@router.post("/invites/accept")
+def accept_invite(payload:TokenIn,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
+    invite=session.query(OrganizationInvite).filter_by(token_hash=hash_api_key(payload.token)).first()
+    user=session.get(User,user_id)
+    if invite is None or invite.revoked_at or invite.accepted_at or invite.expires_at<time.time(): raise HTTPException(400,"invitation is invalid or expired")
+    if user.email.lower()!=invite.email.lower(): raise HTTPException(403,"sign in with the invited email address")
+    if acct.membership(session,invite.org_id,user_id) is None:
+        session.add(Membership(org_id=invite.org_id,user_id=user_id,role=invite.role,created_at=time.time()))
+    invite.accepted_at=time.time(); user.email_verified_at=user.email_verified_at or time.time()
+    acct.audit(session,"member.invite_accepted",invite.org_id,user_id,detail=invite.role); session.commit()
+    org=session.get(Organization,invite.org_id); return {"organization":org.as_dict(),"role":invite.role}
+
+@router.post("/orgs/{org_id}/webhooks",status_code=201)
+def create_webhook(org_id:int,payload:WebhookIn,session:Session=Depends(get_db),state:AppState=Depends(get_state),user_id:int=Depends(require_session_user)):
+    if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    events=sorted(set(payload.events))
+    if not events or any(e not in EVENTS for e in events): raise HTTPException(422,f"events must be from {list(EVENTS)}")
+    try: url=validate_webhook_url(payload.url.strip())
+    except ValueError as exc: raise HTTPException(422,str(exc))
+    secret="whsec_"+secrets.token_urlsafe(32)
+    row=WebhookEndpoint(org_id=org_id,created_by_user_id=user_id,url=url,events=events,secret_enc=state.vault.encrypt(secret),is_active=True,created_at=time.time())
+    session.add(row); session.flush(); acct.audit(session,"webhook.created",org_id,user_id,detail=url); session.commit()
+    return {**row.as_dict(),"secret_once":secret,"note":"Save this secret now. Verify X-EvalForge-Signature over the raw body."}
+
+@router.get("/orgs/{org_id}/webhooks")
+def list_webhooks(org_id:int,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
+    if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    return {"webhooks":[r.as_dict() for r in session.query(WebhookEndpoint).filter_by(org_id=org_id).order_by(WebhookEndpoint.id.desc()).all()]}
+
+@router.delete("/orgs/{org_id}/webhooks/{webhook_id}")
+def disable_webhook(org_id:int,webhook_id:int,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
+    if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    row=session.query(WebhookEndpoint).filter_by(id=webhook_id,org_id=org_id).first()
+    if row is None: raise HTTPException(404,"webhook not found")
+    row.is_active=False; acct.audit(session,"webhook.disabled",org_id,user_id,detail=row.url); session.commit(); return row.as_dict()
+
+@router.post("/orgs/{org_id}/webhooks/{webhook_id}/test",status_code=202)
+def test_webhook(org_id:int,webhook_id:int,session:Session=Depends(get_db),state:AppState=Depends(get_state),user_id:int=Depends(require_session_user)):
+    if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    row=session.query(WebhookEndpoint).filter_by(id=webhook_id,org_id=org_id,is_active=True).first()
+    if row is None: raise HTTPException(404,"active webhook not found")
+    d=WebhookDelivery(endpoint_id=row.id,event="webhook.test",payload={"event":"webhook.test","org_id":org_id,"created_at":time.time()},status="pending",next_attempt_at=time.time(),created_at=time.time())
+    session.add(d); session.commit(); result=deliver_due(session,state.vault,state.settings,limit=5); session.refresh(d)
+    return {"delivery":d.as_dict(),"result":result}
+
+@router.get("/orgs/{org_id}/webhook-deliveries")
+def webhook_deliveries(org_id:int,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
+    if acct.require_role(session,org_id,user_id,"admin") is None: raise HTTPException(403,"admin role required")
+    rows=(session.query(WebhookDelivery).join(WebhookEndpoint,WebhookEndpoint.id==WebhookDelivery.endpoint_id).filter(WebhookEndpoint.org_id==org_id).order_by(WebhookDelivery.id.desc()).limit(100).all())
+    return {"deliveries":[r.as_dict() for r in rows]}
 
 @router.get("/keys/me")
 def my_keys(session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):

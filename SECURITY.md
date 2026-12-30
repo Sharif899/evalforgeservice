@@ -21,3 +21,7 @@ Test only against your own local instance or data you own. Do not attack the liv
 ## Response
 
 The maintainer will acknowledge a credible report, investigate, prepare a fix and credit the reporter with permission after users are protected. No bounty is promised.
+
+## Account and webhook security
+
+Verification, reset and invitation tokens are random, hashed at rest, expiring and single use. Password reset revokes sessions. Invitations bind to the invited email. Webhook destinations must be public HTTPS, redirects are refused, secrets are shown once and stored encrypted, payloads are HMAC signed and contain metadata only. Structured logs exclude query strings and secrets.

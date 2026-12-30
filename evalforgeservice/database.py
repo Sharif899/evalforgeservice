@@ -70,6 +70,7 @@ class Database:
             "results": [("judge_reason", "TEXT")],
             "api_keys": [("user_id","INTEGER"),("org_id","INTEGER")],
             "audit": [("org_id","INTEGER"),("user_id","INTEGER")],
+            "users": [("email_verified_at","FLOAT")],
             "judge_quota": [
                 ("reserved", "INTEGER NOT NULL DEFAULT 0")
             ],

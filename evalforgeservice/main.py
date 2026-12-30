@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-import uuid
+import logging,time,uuid
 
 from fastapi import FastAPI, Request
 
@@ -32,6 +32,8 @@ from .api import (
 from .api.deps import AppState, get_state
 from .config import Settings, settings as default_settings
 from .worker import Worker
+from .observability import configure_logging
+log=logging.getLogger("evalforge.http")
 
 
 @asynccontextmanager
@@ -59,6 +61,7 @@ async def lifespan(app: FastAPI):
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the app for these settings. Tests pass their own
     settings with a throwaway database."""
+    configure_logging((settings or default_settings).log_level)
     app_state = AppState(settings or default_settings)
     app = FastAPI(
         title="evalforgeservice",
@@ -81,14 +84,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
+        started=time.monotonic(); request_id=uuid.uuid4().hex
         response = await call_next(request)
+        log.info("http_request",extra={"event":"http_request","request_id":request_id,"method":request.method,"path":request.url.path,"status":response.status_code,"duration_ms":round((time.monotonic()-started)*1000,2)})
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault(
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
-        response.headers.setdefault("X-Request-Id", uuid.uuid4().hex)
+        response.headers.setdefault("X-Request-Id", request_id)
         response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response

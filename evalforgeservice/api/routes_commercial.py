@@ -110,13 +110,13 @@ def pricing():
             {"name": "Community", "price": "free",
              "includes": ["private BYOK runs within "
                           "daily caps", "public leaderboard opt in",
-                          "JSON and PDF reports"]},
+                          "JSON and branded Unicode PDF reports", "email verification and invitations", "signed webhooks"]},
             {"name": "Pilot", "price": "quoted per engagement",
              "includes": ["up to 200 reviewed cases", "blind human "
                           "calibration", "release gate report",
-                          "priority fixes list"]},
+                          "priority fixes list", "webhook delivery records"]},
             {"name": "Enterprise", "price": "quoted per licence",
              "includes": ["private deployment", "custom suites",
-                          "support and integration", "audit exports"]},
+                          "support and integration", "audit exports", "backup restore drill"]},
         ],
     }

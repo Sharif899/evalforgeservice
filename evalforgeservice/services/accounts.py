@@ -83,3 +83,24 @@ def register(session,email,password,display_name,org_name):
     audit(session,"account.registered",org.id,user.id,detail=email)
     session.commit()
     return user,org,key,plain
+
+from ..dbmodels import AuthToken
+TOKEN_TTL={"verify_email":86400,"password_reset":3600}
+def issue_auth_token(session,user,purpose):
+    if purpose not in TOKEN_TTL: raise ValueError("unknown token purpose")
+    # Invalidate older unused tokens for this purpose.
+    for row in session.query(AuthToken).filter_by(user_id=user.id,purpose=purpose,used_at=None).all(): row.used_at=time.time()
+    plain=secrets.token_urlsafe(32); now=time.time()
+    session.add(AuthToken(user_id=user.id,purpose=purpose,token_hash=hash_api_key(plain),created_at=now,expires_at=now+TOKEN_TTL[purpose]))
+    session.commit(); return plain
+
+def consume_auth_token(session,plain,purpose):
+    row=session.query(AuthToken).filter_by(token_hash=hash_api_key(plain or ""),purpose=purpose).first()
+    if row is None or row.used_at or row.expires_at<time.time(): return None
+    user=session.get(User,row.user_id)
+    if user is None or not user.is_active: return None
+    row.used_at=time.time(); session.commit(); return user
+
+def revoke_user_sessions(session,user_id):
+    for row in session.query(UserSession).filter_by(user_id=user_id,revoked_at=None).all(): row.revoked_at=time.time()
+    session.commit()
