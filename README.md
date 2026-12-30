@@ -28,7 +28,7 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 256 passed and 1 skipped, rerun 30 December 2026 |
+| Automated tests | 257 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 190 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 28 tasks, Nigerian Pidgin 27 tasks |
 | Python code | 11,079 lines across the service package and the test suite |
@@ -196,7 +196,7 @@ sequenceDiagram
 | HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
 | Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
 | Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
-| Tests | pytest 8.3.4 | 256 tests with one opt in live smoke test |
+| Tests | pytest 8.3.4 | 257 tests with one opt in live smoke test |
 | Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
 | Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
 
@@ -427,7 +427,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **256 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **257 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -447,7 +447,7 @@ Two minutes, no key needed:
 2. Open https://evalforgeservice.onrender.com/suites and confirm 190 tasks across nine suites.
 3. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including the thin data rules.
 4. Open https://evalforgeservice.onrender.com/docs and inspect the run submission schema.
-5. Clone the repository and run the test command above. Expect 256 passed and 1 skipped.
+5. Clone the repository and run the test command above. Expect 257 passed and 1 skipped.
 
 ## Roadmap
 
