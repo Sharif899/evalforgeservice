@@ -47,6 +47,7 @@ def suites(state: AppState = Depends(get_state)):
     return {
         "suites": [SuiteInfo(**s) for s in list_suites(tasks)],
         "total_tasks": len(tasks),
+        "max_tasks_per_run": state.settings.max_tasks_per_run,
     }
 
 

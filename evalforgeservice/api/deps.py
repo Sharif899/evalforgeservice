@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from fastapi import Cookie, Depends, Header, HTTPException
+from fastapi import Cookie, Depends, Header, HTTPException, Request
 
 from ..config import Settings, settings as default_settings
 from ..database import Database
@@ -131,38 +131,111 @@ def optional_api_key(
     return require_api_key(x_api_key, state)
 
 
-def optional_actor(x_api_key: str | None = Header(default=None, alias="X-Api-Key"),
+def reject_cross_site_session_mutation(request: Request | None) -> None:
+    """Cookie auth must not be usable by another site.
+
+    Browsers send Origin on state changing requests and Fetch Metadata
+    on modern engines. API key callers are unaffected. Non browser
+    session clients that send no Origin keep working.
+    """
+    if request is None or request.method.upper() in ("GET", "HEAD", "OPTIONS"):
+        return
+    fetch_site = (request.headers.get("sec-fetch-site") or "").lower()
+    if fetch_site in ("cross-site", "same-site"):
+        raise HTTPException(status_code=403, detail="cross site request refused")
+    origin = request.headers.get("origin")
+    if not origin:
+        return
+    from urllib.parse import urlparse
+    origin_host = (urlparse(origin).hostname or "").lower()
+    host = (request.headers.get("x-forwarded-host")
+            or request.headers.get("host") or "").split(",")[0].strip()
+    host = host.rsplit("@", 1)[-1].split(":")[0].lower()
+    if not origin_host or origin_host != host:
+        raise HTTPException(status_code=403, detail="cross site request refused")
+
+
+def optional_actor(request: Request,
+                   x_api_key: str | None = Header(default=None, alias="X-Api-Key"),
                    evalforge_session: str | None = Cookie(default=None),
+                   x_evalforge_org_id: int | None = Header(
+                       default=None, alias="X-EvalForge-Org-Id", ge=1),
                    state: AppState = Depends(get_state)) -> KeyIdentity | None:
     """API key or dashboard session. Session uses the user own key row
-    for quota and ownership, plaintext is never exposed."""
+    for quota and ownership, plaintext is never exposed.
+
+    The dashboard may select one of the signed in user organisations
+    with X-EvalForge-Org-Id. Membership is checked server side and
+    the selected organisation role is what run submission enforces,
+    so a viewer cannot submit by switching workspace. An API key
+    keeps the organisation it was minted for; the header cannot move
+    a key into another tenant.
+    """
     if x_api_key:
         return require_api_key(x_api_key, state)
     if not evalforge_session:
         return None
+    reject_cross_site_session_mutation(request)
     from ..dbmodels import ApiKey
     from ..services.accounts import membership, user_for_token
     with state.database.session() as session:
         user=user_for_token(session,evalforge_session)
         if user is None:
             raise HTTPException(status_code=401,detail="session expired")
-        key_row=(session.query(ApiKey).filter_by(user_id=user.id,is_active=True)
-                 .order_by(ApiKey.id).first())
+        selected_org_id=x_evalforge_org_id
+        role=None
+        if selected_org_id is not None:
+            member=membership(session,selected_org_id,user.id)
+            if member is None:
+                raise HTTPException(status_code=404,detail="organization not found")
+            role=member.role
+        key_query=(session.query(ApiKey)
+                   .filter_by(user_id=user.id,is_active=True))
+        key_row=None
+        if selected_org_id is not None:
+            key_row=(key_query.filter_by(org_id=selected_org_id)
+                     .order_by(ApiKey.id).first())
+        if key_row is None and selected_org_id is not None and user.email_verified_at:
+            # Provision a session only workspace key row. The
+            # plaintext is generated and discarded, so it cannot be
+            # used outside the signed in dashboard. Quota, tenant
+            # bucket, creator key and revocation on member removal
+            # all follow the selected organisation, never another
+            # organisation key belonging to the same user.
+            if key_query.count() >= 5:
+                raise HTTPException(
+                    status_code=403,
+                    detail="active API key limit reached; revoke a key "
+                    "before using this organisation in the dashboard")
+            from ..dbmodels import Organization
+            from ..services.accounts import audit, make_key
+            org = session.get(Organization, selected_org_id)
+            key_row, _discarded = make_key(
+                session, user, org, name="dashboard")
+            audit(session, "key.created", selected_org_id, user.id,
+                  detail="dashboard workspace key")
+            session.commit()
+        if key_row is None and selected_org_id is not None and user.email_verified_at:
+            raise HTTPException(status_code=403,detail="no active API key for this organisation")
+        if key_row is None:
+            key_row=key_query.order_by(ApiKey.id).first()
         if key_row is None:
             raise HTTPException(status_code=403,detail="no active API key for this account")
-        role=None
-        if key_row.org_id:
-            m=membership(session,key_row.org_id,user.id); role=m.role if m else None
+        org_id=selected_org_id if selected_org_id is not None else key_row.org_id
+        if selected_org_id is None and org_id:
+            m=membership(session,org_id,user.id); role=m.role if m else None
         return KeyIdentity(id=key_row.id,name=key_row.name,is_admin=False,
-            daily_task_cap=key_row.daily_task_cap,user_id=user.id,org_id=key_row.org_id,org_role=role)
+            daily_task_cap=key_row.daily_task_cap,user_id=user.id,org_id=org_id,org_role=role)
 
 def require_actor(actor: KeyIdentity | None = Depends(optional_actor)) -> KeyIdentity:
     if actor is None:
         raise HTTPException(status_code=401,detail="sign in or provide X-Api-Key")
     return actor
 
-def require_session_user(evalforge_session: str | None = Cookie(default=None),
+def require_session_user(request: Request,
+                         evalforge_session: str | None = Cookie(default=None),
                          state: AppState = Depends(get_state)):
+    reject_cross_site_session_mutation(request)
     from ..services.accounts import user_for_token
     with state.database.session() as session:
         user=user_for_token(session,evalforge_session)
