@@ -18,12 +18,16 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 </style></head><body><header><h1>EvalForge</h1><p>Evaluation workspace for models you can defend in production.</p></header>
 <main>
 <section id="auth" class="grid"><div class="card"><h2>Sign in</h2>
-<label>Email<input id="email" type="email" autocomplete="email"></label>
-<label>Password<input id="password" type="password" autocomplete="current-password"></label>
+<label>Email<input id="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label>
+<label>Password<input id="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false"></label>
 <button onclick="login()">Sign in</button> <button class="ghost" onclick="requestReset()">Forgot password</button> <button class="ghost" onclick="resendVerify()">Resend verification</button><p id="authmsg" class="muted"></p></div>
+<div class="card hidden" id="resetcard"><h2>Set new password</h2>
+<label>New password<input id="resetpassword" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10"></label>
+<label>Confirm new password<input id="resetconfirm" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10"></label>
+<button onclick="confirmReset()">Set new password</button><p id="resetmsg" class="muted"></p></div>
 <div class="card"><h2>Create account</h2>
 <label>Name<input id="name"></label><label>Organisation<input id="org"></label>
-<label>Email<input id="remail" type="email"></label><label>Password<input id="rpassword" type="password"></label>
+<label>Email<input id="remail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></label><label>Password<input id="rpassword" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false"></label>
 <button onclick="register()">Create workspace</button><p id="keyonce"></p></div></section>
 
 <section id="app" class="hidden"><p id="savedkey" class="card hidden"></p>
@@ -45,7 +49,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 <div class="card" style="margin-top:16px"><h2>Beta feedback</h2><p class="muted">Tell us what broke, confused you, or should exist. Never paste API keys, passwords, private prompts or confidential content.</p><label>Category<select id="fbcat"><option>bug</option><option>usability</option><option>feature</option><option>scoring</option><option>performance</option><option>other</option></select></label><label>Message<textarea id="fbmsg" rows="4" maxlength="2000"></textarea></label><button onclick="sendFeedback()">Send feedback</button><p id="fbout" class="muted"></p></div>
 <p><button class="ghost" onclick="logout()">Sign out</button> <a href="/docs">API documentation</a> · <a href="/pricing">Pricing</a></p>
 </section></main><script>
-let state=null;
+let state=null;let resetToken=null;
 const $=id=>document.getElementById(id);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.detail||r.status); return d}
@@ -55,9 +59,16 @@ async function register(){try{const d=await api('/auth/register',{method:'POST',
 $('savedkey').classList.remove('hidden');$('savedkey').innerHTML='Save your API key now, it is shown once: <code>'+esc(d.api_key_once)+'</code> '+(d.email_verification_sent?'Verification email sent. Verify your email before submitting runs.':'Verification email could not be sent. Use Resend verification after mail is fixed.');load()}catch(e){$('keyonce').textContent=e.message}}
 async function requestReset(){try{const d=await api('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.email_sent?'Reset email sent.':'If the account exists, a reset email could not be sent yet.'}catch(e){$('authmsg').textContent=e.message}}
 async function resendVerify(){try{const d=await api('/auth/resend-verification',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.email_sent?'Verification email sent.':'Verification email could not be sent yet.'}catch(e){$('authmsg').textContent=e.message}}
+async function confirmReset(){const pw=$('resetpassword').value;
+ if(pw.length<10){$('resetmsg').textContent='Password must be at least 10 characters.';return}
+ if(pw!==$('resetconfirm').value){$('resetmsg').textContent='Passwords do not match. Type the same password in both boxes.';return}
+ try{const d=await api('/auth/password-reset/confirm',{method:'POST',body:JSON.stringify({token:resetToken,password:pw})});
+ resetToken=null;$('resetpassword').value='';$('resetconfirm').value='';$('resetcard').classList.add('hidden');
+ if(d.email)$('email').value=d.email;$('password').value='';$('authmsg').textContent='Password changed. Sign in with the new password.';$('password').focus()}
+ catch(e){$('resetmsg').textContent=e.message}}
 async function handleTokens(){const q=new URLSearchParams(location.search);
- if(q.get('verify_token')){try{await api('/auth/verify-email',{method:'POST',body:JSON.stringify({token:q.get('verify_token')})});$('authmsg').textContent='Email verified. Sign in.'}catch(e){$('authmsg').textContent=e.message}}
- if(q.get('reset_token')){const pw=prompt('Enter a new password, at least 10 characters');if(pw){try{await api('/auth/password-reset/confirm',{method:'POST',body:JSON.stringify({token:q.get('reset_token'),password:pw})});$('authmsg').textContent='Password changed. Sign in.'}catch(e){$('authmsg').textContent=e.message}}}
+ if(q.get('verify_token')){try{const d=await api('/auth/verify-email',{method:'POST',body:JSON.stringify({token:q.get('verify_token')})});if(d.user&&d.user.email)$('email').value=d.user.email;$('authmsg').textContent='Email verified. Sign in.';$('password').focus()}catch(e){$('authmsg').textContent=e.message}}
+ if(q.get('reset_token')){resetToken=q.get('reset_token');$('resetcard').classList.remove('hidden');$('authmsg').textContent='Set a new password below.';$('resetpassword').focus()}
  if(q.get('invite_token')){try{await api('/invites/accept',{method:'POST',body:JSON.stringify({token:q.get('invite_token')})});$('authmsg').textContent='Invitation accepted.'}catch(e){$('authmsg').textContent='Sign in with the invited email, then open the invitation link again.'}}
  history.replaceState({},'',location.pathname)}
 async function load(){try{state=await api('/dashboard/summary')}catch(e){return}

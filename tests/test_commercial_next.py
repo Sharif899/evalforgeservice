@@ -33,6 +33,28 @@ def test_email_verification_and_password_reset_single_use(client,monkeypatch):
     assert client.post('/auth/login',json={'email':'ada@example.com','password':'new correct horse battery'}).status_code==200
     assert client.post('/auth/password-reset/confirm',json={'token':reset,'password':'another correct horse'}).status_code==400
 
+def test_plus_alias_register_verify_reset_login(client,monkeypatch):
+    sent=capture_mail(monkeypatch)
+    email='sherifolabode+evalforge@gmail.com'
+    data=register(client,email)
+    assert data['user']['email']==email
+    verify=token_from(sent[-1][2])
+    assert client.post('/auth/verify-email',json={'token':verify}).status_code==200
+    assert client.post('/auth/password-reset/request',json={'email':' SherifOlabode+EvalForge@Gmail.com '}).json()['email_sent'] is True
+    reset=token_from(sent[-1][2])
+    confirmed=client.post('/auth/password-reset/confirm',json={'token':reset,'password':'newlowercasepassword'})
+    assert confirmed.status_code==200 and confirmed.json()['email']==email
+    assert client.post('/auth/login',json={'email':email,'password':'Newlowercasepassword'}).status_code==401
+    assert client.post('/auth/login',json={'email':' SherifOlabode+EvalForge@Gmail.com ','password':'newlowercasepassword'}).status_code==200
+    assert client.get('/auth/me').json()['user']['email']==email
+
+def test_dashboard_reset_uses_password_form_not_prompt(client):
+    page=client.get('/dashboard').text
+    assert 'prompt(' not in page
+    assert 'id="resetpassword" type="password" autocomplete="new-password" autocapitalize="none"' in page
+    assert 'id="resetconfirm" type="password" autocomplete="new-password" autocapitalize="none"' in page
+    assert 'Passwords do not match' in page
+
 def test_reset_unknown_email_does_not_enumerate_or_send(client,monkeypatch):
     sent=capture_mail(monkeypatch)
     r=client.post('/auth/password-reset/request',json={'email':'missing@example.com'})
