@@ -1,7 +1,8 @@
 """Accounts, organisations, self service keys, usage and audit."""
 from __future__ import annotations
 import secrets,time
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Body, Cookie, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .. import quotas
@@ -33,6 +34,11 @@ class ResetIn(BaseModel):
     token:str=Field(min_length=10,max_length=300); password:str=Field(min_length=10,max_length=200)
 class InviteIn(BaseModel):
     email:str=Field(max_length=320); role:str="member"
+class InviteAcceptIn(BaseModel):
+    # Optional: the dashboard carries the token in an httpOnly cookie
+    # so it survives registration, verification and sign in without
+    # ever being readable by page script. API callers may still post it.
+    token:str|None=Field(default=None,min_length=10,max_length=300)
 class WebhookIn(BaseModel):
     url:str=Field(max_length=1000); events:list[str]=Field(default_factory=lambda:["run.finished","run.failed","run.interrupted"])
 class KeyIn(BaseModel):
@@ -204,7 +210,7 @@ def invite_member(org_id:int,payload:InviteIn,session:Session=Depends(get_db),st
     plain=secrets.token_urlsafe(32); now=time.time()
     invite=OrganizationInvite(org_id=org_id,email=email,role=payload.role,token_hash=hash_api_key(plain),invited_by_user_id=user_id,created_at=now,expires_at=now+7*86400)
     session.add(invite); session.flush(); org=session.get(Organization,org_id)
-    sent=send_email(state.settings,email,f"Invitation to {org.name} on EvalForge",f"You were invited as {payload.role}. Register or sign in with {email}, then accept: {state.settings.public_base_url}/dashboard?invite_token={plain}\nThis invitation expires in 7 days.")
+    sent=send_email(state.settings,email,f"Invitation to {org.name} on EvalForge",f"You were invited as {payload.role}. Register or sign in with {email} and the invitation will be kept for you while you verify your email and sign in, then accept: {state.settings.public_base_url}/dashboard?invite_token={plain}\nThis invitation expires in 7 days.")
     acct.audit(session,"member.invited",org_id,user_id,detail=f"{email} {payload.role}"); session.commit()
     return {**invite.as_dict(),"email_sent":sent}
 
@@ -223,15 +229,27 @@ def revoke_invite(org_id:int,invite_id:int,session:Session=Depends(get_db),user_
     acct.audit(session,"member.invite_revoked",org_id,user_id,detail=invite.email); session.commit(); return invite.as_dict()
 
 @router.post("/invites/accept")
-def accept_invite(payload:TokenIn,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
-    invite=session.query(OrganizationInvite).filter_by(token_hash=hash_api_key(payload.token)).first()
+def accept_invite(response:Response,payload:InviteAcceptIn|None=Body(default=None),session:Session=Depends(get_db),user_id:int=Depends(require_session_user),evalforge_pending_invite:str|None=Cookie(default=None)):
+    token=(payload.token if payload else None) or evalforge_pending_invite
+    if not token:
+        return JSONResponse({"detail":"no pending invitation"},status_code=400)
+    invite=session.query(OrganizationInvite).filter_by(token_hash=hash_api_key(token)).first()
     user=session.get(User,user_id)
-    if invite is None or invite.revoked_at or invite.accepted_at or invite.expires_at<time.time(): raise HTTPException(400,"invitation is invalid or expired")
-    if user.email.lower()!=invite.email.lower(): raise HTTPException(403,"sign in with the invited email address")
+    if invite is None or invite.revoked_at or invite.accepted_at or invite.expires_at<time.time():
+        # Dead link: drop the preserved copy so it cannot shadow a
+        # later valid invitation in this browser.
+        dead=JSONResponse({"detail":"invitation is invalid or expired"},status_code=400)
+        dead.delete_cookie(acct.INVITE_COOKIE,path="/")
+        return dead
+    if user.email.lower()!=invite.email.lower():
+        # Wrong account signed in. Keep the preserved invitation so
+        # signing out and back in as the invited address can accept it.
+        raise HTTPException(403,"sign in with the invited email address")
     if acct.membership(session,invite.org_id,user_id) is None:
         session.add(Membership(org_id=invite.org_id,user_id=user_id,role=invite.role,created_at=time.time()))
     invite.accepted_at=time.time(); user.email_verified_at=user.email_verified_at or time.time()
     acct.audit(session,"member.invite_accepted",invite.org_id,user_id,detail=invite.role); session.commit()
+    response.delete_cookie(acct.INVITE_COOKIE,path="/")
     org=session.get(Organization,invite.org_id); return {"organization":org.as_dict(),"role":invite.role}
 
 @router.post("/orgs/{org_id}/webhooks",status_code=201)

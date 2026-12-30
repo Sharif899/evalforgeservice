@@ -10,6 +10,8 @@ from ..security import generate_api_key, hash_api_key, key_prefix
 
 SESSION_COOKIE="evalforge_session"
 SESSION_DAYS=14
+INVITE_COOKIE="evalforge_pending_invite"
+INVITE_COOKIE_DAYS=7
 DUMMY_PASSWORD_HASH="pbkdf2_sha256$600000$00000000000000000000000000000000$a44c04bc8cc043f1c9805d516f79c272e6e2c623381b763e1a8232f2f97c54d4"
 
 def hash_password(password:str)->str:
