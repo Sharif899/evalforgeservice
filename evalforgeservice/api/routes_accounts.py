@@ -72,7 +72,7 @@ def login(payload:LoginIn,request:Request,response:Response,session:Session=Depe
     password_ok=acct.verify_password(payload.password,stored)
     if user is None or not user.is_active or not password_ok:
         raise HTTPException(401,"invalid email or password")
-    user.last_login_at=time.time(); session.commit()
+    user.last_login_at=time.time(); session.commit(); acct.clear_login_attempts(session,email)
     token=acct.create_session(session,user); _cookie(response,token,request)
     return {"user":user.as_dict(),"organizations":acct.orgs_for_user(session,user.id)}
 
@@ -108,7 +108,7 @@ def confirm_reset(payload:ResetIn,session:Session=Depends(get_db)):
     user=acct.consume_auth_token(session,payload.token,"password_reset")
     if user is None: raise HTTPException(400,"reset link is invalid or expired")
     user.password_hash=acct.hash_password(payload.password); user.email_verified_at=user.email_verified_at or time.time()
-    acct.revoke_user_sessions(session,user.id); acct.audit(session,"account.password_reset",None,user.id); session.commit()
+    acct.revoke_user_sessions(session,user.id); acct.audit(session,"account.password_reset",None,user.id); session.commit(); acct.clear_login_attempts(session,user.email)
     return {"ok":True,"email":user.email,"note":"Password changed. Sign in again."}
 
 @router.post("/auth/logout")

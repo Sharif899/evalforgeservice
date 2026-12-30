@@ -39,6 +39,10 @@ def rate_limit_auth(session,bucket,limit=10,window=900):
         return False
     session.add(AuthAttempt(bucket=bucket,created_at=now)); session.commit(); return True
 
+def clear_login_attempts(session,email):
+    session.query(AuthAttempt).filter_by(bucket=f"login:{email.strip().lower()}").delete()
+    session.commit()
+
 def create_session(session,user):
     token=secrets.token_urlsafe(32); now=time.time()
     session.add(UserSession(user_id=user.id,token_hash=hash_api_key(token),created_at=now,expires_at=now+SESSION_DAYS*86400))

@@ -48,6 +48,16 @@ def test_plus_alias_register_verify_reset_login(client,monkeypatch):
     assert client.post('/auth/login',json={'email':' SherifOlabode+EvalForge@Gmail.com ','password':'newlowercasepassword'}).status_code==200
     assert client.get('/auth/me').json()['user']['email']==email
 
+def test_password_reset_clears_login_lockout(client,monkeypatch):
+    sent=capture_mail(monkeypatch); register(client)
+    for _ in range(10):
+        assert client.post('/auth/login',json={'email':'ada@example.com','password':'wrong password'}).status_code==401
+    assert client.post('/auth/login',json={'email':'ada@example.com','password':'correct horse battery'}).status_code==429
+    assert client.post('/auth/password-reset/request',json={'email':'ada@example.com'}).json()['email_sent'] is True
+    reset=token_from(sent[-1][2])
+    assert client.post('/auth/password-reset/confirm',json={'token':reset,'password':'new correct horse battery'}).status_code==200
+    assert client.post('/auth/login',json={'email':'ada@example.com','password':'new correct horse battery'}).status_code==200
+
 def test_dashboard_reset_uses_password_form_not_prompt(client):
     page=client.get('/dashboard').text
     assert 'prompt(' not in page
