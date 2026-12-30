@@ -50,6 +50,8 @@ class ApiKey(Base):
     created_at = Column(Float, nullable=False)
     last_used_at = Column(Float, nullable=True)
     revoked_at = Column(Float, nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    org_id = Column(Integer, ForeignKey("organizations.id"), nullable=True, index=True)
 
     def as_dict(self) -> dict:
         return {
@@ -61,7 +63,7 @@ class ApiKey(Base):
             "daily_task_cap": self.daily_task_cap,
             "created_at": self.created_at,
             "last_used_at": self.last_used_at,
-            "revoked_at": self.revoked_at,
+            "revoked_at": self.revoked_at, "user_id": self.user_id, "org_id": self.org_id,
         }
 
 
@@ -98,6 +100,8 @@ class Run(Base):
     created_by_key_id = Column(
         Integer, ForeignKey("api_keys.id"), nullable=True
     )
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    org_id = Column(Integer, ForeignKey("organizations.id"), nullable=True, index=True)
     total_tasks = Column(Integer, nullable=False, default=0)
     done_tasks = Column(Integer, nullable=False, default=0)
     error = Column(Text, nullable=True)
@@ -121,7 +125,7 @@ class Run(Base):
             "judge_model": self.judge_model,
             "judge_enabled": self.judge_enabled,
             "visibility": self.visibility or "private",
-            "created_by_key_id": self.created_by_key_id,
+            "created_by_key_id": self.created_by_key_id, "created_by_user_id": self.created_by_user_id, "org_id": self.org_id,
             "total_tasks": self.total_tasks,
             "done_tasks": self.done_tasks,
             "error": self.error,
@@ -250,7 +254,9 @@ class AuditEvent(Base):
     __tablename__ = "audit"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
-    run_id = Column(String(12), nullable=False, index=True)
+    run_id = Column(String(12), nullable=True, index=True)
+    org_id = Column(Integer, nullable=True, index=True)
+    user_id = Column(Integer, nullable=True, index=True)
     event = Column(String(100), nullable=False)
     detail = Column(Text, nullable=False, default="")
     created_at = Column(Float, nullable=False)
@@ -258,7 +264,7 @@ class AuditEvent(Base):
     def as_dict(self) -> dict:
         return {
             "id": self.id,
-            "run_id": self.run_id,
+            "run_id": self.run_id, "org_id": self.org_id, "user_id": self.user_id,
             "event": self.event,
             "detail": self.detail,
             "created_at": self.created_at,
@@ -305,6 +311,54 @@ class KeyUsage(Base):
         }
 
 
+ROLES = ("owner", "admin", "member", "viewer")
+ROLE_RANK = {r:i for i,r in enumerate(("viewer","member","admin","owner"))}
+
+class User(Base):
+    __tablename__="users"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    email=Column(String(320),nullable=False,unique=True,index=True)
+    display_name=Column(String(200),nullable=False,default="")
+    password_hash=Column(String(300),nullable=False)
+    is_active=Column(Boolean,nullable=False,default=True)
+    created_at=Column(Float,nullable=False)
+    last_login_at=Column(Float,nullable=True)
+    def as_dict(self): return {"id":self.id,"email":self.email,"display_name":self.display_name,"created_at":self.created_at}
+
+class Organization(Base):
+    __tablename__="organizations"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    name=Column(String(200),nullable=False)
+    slug=Column(String(100),nullable=False,unique=True,index=True)
+    plan=Column(String(30),nullable=False,default="community")
+    created_at=Column(Float,nullable=False)
+    def as_dict(self): return {"id":self.id,"name":self.name,"slug":self.slug,"plan":self.plan,"created_at":self.created_at}
+
+class Membership(Base):
+    __tablename__="memberships"
+    __table_args__=(UniqueConstraint("org_id","user_id",name="uq_membership_org_user"),)
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    org_id=Column(Integer,ForeignKey("organizations.id"),nullable=False,index=True)
+    user_id=Column(Integer,ForeignKey("users.id"),nullable=False,index=True)
+    role=Column(String(20),nullable=False,default="member")
+    created_at=Column(Float,nullable=False)
+
+class UserSession(Base):
+    __tablename__="user_sessions"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    user_id=Column(Integer,ForeignKey("users.id"),nullable=False,index=True)
+    token_hash=Column(String(128),nullable=False,unique=True,index=True)
+    created_at=Column(Float,nullable=False)
+    expires_at=Column(Float,nullable=False)
+    revoked_at=Column(Float,nullable=True)
+
+class AuthAttempt(Base):
+    __tablename__="auth_attempts"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    bucket=Column(String(200),nullable=False,index=True)
+    created_at=Column(Float,nullable=False,index=True)
+
+
 __all__ = [
     "Base",
     "ApiKey",
@@ -314,7 +368,7 @@ __all__ = [
     "Review",
     "AuditEvent",
     "JudgeQuota",
-    "KeyUsage",
+    "KeyUsage","User","Organization","Membership","UserSession","AuthAttempt","ROLES","ROLE_RANK",
     "RUN_STATUSES",
     "JOB_STATUSES",
     "CONFIGS",

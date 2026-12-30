@@ -25,8 +25,8 @@ from ..services import calibration as calibration_service
 from ..services import reviews as review_service
 from ..services.access import require_readable
 from .deps import (
-    AppState, KeyIdentity, get_db, get_state, optional_api_key,
-    require_api_key,
+    AppState, KeyIdentity, get_db, get_state, optional_actor,
+    require_actor,
 )
 
 router = APIRouter()
@@ -40,7 +40,7 @@ def next_review_item(
     reviewer: str = Query(..., min_length=1),
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity = Depends(require_api_key),
+    key: KeyIdentity = Depends(require_actor),
 ):
     require_readable(session, run_id, key)
     item = review_service.next_blind_item(
@@ -60,7 +60,7 @@ def submit_review(
     payload: ReviewSubmitRequest,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity = Depends(require_api_key),
+    key: KeyIdentity = Depends(require_actor),
 ):
     require_readable(session, run_id, key)
     return review_service.submit_review(
@@ -73,7 +73,7 @@ def list_reviews(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity | None = Depends(optional_api_key),
+    key: KeyIdentity | None = Depends(optional_actor),
 ):
     require_readable(session, run_id, key)
     return {
@@ -91,7 +91,7 @@ def review_stats(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity | None = Depends(optional_api_key),
+    key: KeyIdentity | None = Depends(optional_actor),
 ):
     require_readable(session, run_id, key)
     return review_service.review_stats(session, state.database, run_id)
@@ -105,7 +105,7 @@ def run_calibration(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity | None = Depends(optional_api_key),
+    key: KeyIdentity | None = Depends(optional_actor),
 ):
     """Judge calibration for one run, from its blind human grades."""
     require_readable(session, run_id, key)

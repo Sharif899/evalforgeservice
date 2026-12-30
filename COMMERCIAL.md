@@ -21,7 +21,7 @@ worker with job records, BYOK model keys Fernet encrypted and wiped
 after the run, blind review and calibration endpoints, public
 leaderboard, audit endpoints. Live health on 30 December 2026:
 status ok, Postgres, worker running, judge enabled. Test count rerun
-30 December 2026 after the private run slice: 203 passed, 1 skipped.
+30 December 2026 after the private run slice: 206 passed, 1 skipped.
 
 ## Relationship between the repositories
 
@@ -115,3 +115,8 @@ reviewed cases with blind calibration and a release gate report.
 Enterprise quoted per licence with private deployment, custom
 suites, support, and audit exports. Prices are quoted by a human;
 the API states billing is disabled.
+
+
+## SaaS slice 30 December 2026
+
+Accounts, sessions, organisations, RBAC, self service keys, dashboard charts and history, usage, compare, reports and org audit are implemented and tested. Billing remains disabled with no fake checkout until a provider and Nigeria payout route are approved.

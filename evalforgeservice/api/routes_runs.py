@@ -26,8 +26,8 @@ from .deps import (
     KeyIdentity,
     get_db,
     get_state,
-    optional_api_key,
-    require_api_key,
+    optional_actor,
+    require_actor,
 )
 from ..services.access import require_readable
 
@@ -39,11 +39,13 @@ def submit_run(
     payload: RunSubmitRequest,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity = Depends(require_api_key),
+    key: KeyIdentity = Depends(require_actor),
     idempotency_key: str | None = Header(
         default=None, alias="Idempotency-Key", max_length=200
     ),
 ):
+    if key.org_role == 'viewer':
+        raise HTTPException(status_code=403, detail='viewer role cannot submit runs')
     return run_service.submit_run(
         session, state.settings, state.database, state.vault,
         state.judge_service, key, payload,
@@ -58,7 +60,7 @@ def list_runs(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
-    key: KeyIdentity | None = Depends(optional_api_key),
+    key: KeyIdentity | None = Depends(optional_actor),
 ):
     rows, total = run_service.list_runs(
         session, status=status, model=model, limit=limit,
@@ -72,7 +74,7 @@ def get_run(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity | None = Depends(optional_api_key),
+    key: KeyIdentity | None = Depends(optional_actor),
 ):
     require_readable(session, run_id, key)
     detail = run_service.get_run_detail(
@@ -90,7 +92,7 @@ def get_results(
     offset: int = Query(default=0, ge=0),
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity | None = Depends(optional_api_key),
+    key: KeyIdentity | None = Depends(optional_actor),
 ):
     require_readable(session, run_id, key)
     from ..services.store_access import get_store
@@ -114,7 +116,7 @@ def get_results(
 def get_status(
     run_id: str,
     session: Session = Depends(get_db),
-    key: KeyIdentity | None = Depends(optional_api_key),
+    key: KeyIdentity | None = Depends(optional_actor),
 ):
     require_readable(session, run_id, key)
     status = run_service.get_run_status(session, run_id)
@@ -128,14 +130,14 @@ def cancel_run(
     run_id: str,
     session: Session = Depends(get_db),
     state: AppState = Depends(get_state),
-    key: KeyIdentity = Depends(require_api_key),
+    key: KeyIdentity = Depends(require_actor),
 ):
     from ..dbmodels import Run
 
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="run not found")
-    if run.created_by_key_id != key.id and not key.is_admin:
+    if run.created_by_key_id != key.id and (key.user_id is None or run.created_by_user_id != key.user_id) and not key.is_admin and key.org_role not in ('owner','admin'):
         raise HTTPException(
             status_code=403,
             detail="only the key that submitted this run, or an admin, "

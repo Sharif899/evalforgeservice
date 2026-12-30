@@ -24,10 +24,10 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 203 passed and 1 skipped, rerun 30 December 2026 |
+| Automated tests | 206 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 180 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 28 tasks, Nigerian Pidgin 27 tasks |
-| Python code | 9,645 lines across the service package and the test suite |
+| Python code | 10,150 lines across the service package and the test suite |
 | Live service | https://evalforgeservice.onrender.com |
 | Database | Neon free tier since 28 December 2026, named in `render.yaml` |
 | Paid services | None in the design |
@@ -107,7 +107,7 @@ Submitters bring their own model key per run, so the operator never pays for str
 - Owner scoped private runs by default, with public leaderboard opt in per run. Private runs return 404 to everyone except the submitting key and admins, and never appear on boards or in global calibration.
 - Idempotent submission with an Idempotency Key header, per key submission rate limiting, and bounded input sizes with unknown fields rejected.
 - Judge model allowlist, whole run judge reservation at submission, and the judge rationale stored with every result.
-- JSON and PDF run reports, paired run comparison, own key usage metering, and honest pricing with billing disabled. No fake checkout.
+- Accounts with hashed passwords and sessions, organisations with owner admin member viewer roles, self service API keys, dashboard with score history charts, evaluation history, compare, usage and reports. JSON and PDF run reports, paired run comparison, and honest pricing with billing disabled. No fake checkout.
 - Submitter API keys, hashed in the database, plus one admin key for the operator.
 - Async job queue backed by the database. The worker claims the oldest queued job in one atomic update, so two workers never take the same job.
 - Worker lease with heartbeat: a claimed job carries a lease expiry, the worker renews it while running, and only an expired lease is requeued. The runner skips tasks that already have a result, so a run is never lost and never scored twice. After three attempts a job gives up and the run is marked failed with the error recorded.
@@ -192,7 +192,7 @@ sequenceDiagram
 | HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
 | Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
 | Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
-| Tests | pytest 8.3.4 | 203 tests with one opt in live smoke test |
+| Tests | pytest 8.3.4 | 206 tests with one opt in live smoke test |
 | Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
 | Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
 
@@ -301,6 +301,12 @@ GET  /leaderboard/models/{model}
 GET  /leaderboard.md            the same board as Markdown
 GET  /calibration               judge calibration across public runs
 GET  /pricing                   tiers, billing disabled, no checkout
+GET  /dashboard                 account workspace, charts, history, keys
+POST /auth/register             create account and organisation
+POST /auth/login                session sign in
+GET  /dashboard/summary         runs, history, usage for signed in user
+POST /keys/me                   create own API key, shown once
+GET  /orgs/{id}/audit           admin audit log
 GET  /calibration/workbench     the calibration workbench page
 GET  /runs/{run_id}/calibration judge calibration for one public run
 ```
@@ -412,7 +418,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **203 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **206 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -432,7 +438,7 @@ Two minutes, no key needed:
 2. Open https://evalforgeservice.onrender.com/suites and confirm 180 tasks across nine suites.
 3. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including the thin data rules.
 4. Open https://evalforgeservice.onrender.com/docs and inspect the run submission schema.
-5. Clone the repository and run the test command above. Expect 203 passed and 1 skipped.
+5. Clone the repository and run the test command above. Expect 206 passed and 1 skipped.
 
 ## Roadmap
 

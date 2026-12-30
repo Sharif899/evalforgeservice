@@ -20,7 +20,9 @@ from fastapi import FastAPI, Request
 
 from . import __version__
 from .api import (
+    routes_accounts,
     routes_admin,
+    routes_dashboard,
     routes_commercial,
     routes_leaderboard,
     routes_public,
@@ -74,6 +76,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_review.router)
     app.include_router(routes_admin.router)
     app.include_router(routes_commercial.router)
+    app.include_router(routes_accounts.router)
+    app.include_router(routes_dashboard.router)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -85,6 +89,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
         response.headers.setdefault("X-Request-Id", uuid.uuid4().hex)
+        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
     return app
