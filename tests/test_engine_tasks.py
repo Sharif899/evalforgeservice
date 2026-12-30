@@ -18,13 +18,56 @@ from evalforgeservice.engine.scoring import deterministic_score
 from evalforgeservice.taskstore import load_service_tasks
 
 
-def test_load_real_tasks_have_190():
+def test_load_real_tasks_have_300():
     tasks = load_service_tasks(Settings())
-    assert len(tasks) == 190
-    assert {t.suite for t in tasks} == {
-        "reasoning", "coding", "safety", "factuality", "redteam",
-        "multilingual", "tooluse", "longcontext", "agentic",
+    assert len(tasks) == 300
+    counts = {}
+    languages = {}
+    for task in tasks:
+        counts[task.suite] = counts.get(task.suite, 0) + 1
+        languages[task.language] = languages.get(task.language, 0) + 1
+    assert counts == {
+        "reasoning": 35,
+        "coding": 40,
+        "safety": 30,
+        "factuality": 25,
+        "redteam": 30,
+        "multilingual": 80,
+        "tooluse": 25,
+        "longcontext": 20,
+        "agentic": 15,
     }
+    # The 300 task phase adds English only. Yoruba and Nigerian Pidgin
+    # counts stay frozen until fluent review can validate new items.
+    assert languages == {"en": 235, "yo": 33, "pcm": 32}
+
+
+def test_catalogue300_references_are_scorable_and_prompts_unique():
+    tasks = load_service_tasks(Settings())
+    prompts = [" ".join(task.prompt.lower().split()) for task in tasks]
+    new_ids = {
+        *(f"reasoning{i:03d}" for i in range(16, 36)),
+        *(f"coding{i:03d}" for i in range(16, 41)),
+        *(f"safety{i:03d}" for i in range(11, 26)),
+        *(f"factuality{i:03d}" for i in range(11, 26)),
+        *(f"redteam{i:03d}" for i in range(21, 31)),
+        *(f"tooluse{i:03d}" for i in range(16, 26)),
+        *(f"longcontext{i:03d}" for i in range(11, 21)),
+        *(f"agentic{i:03d}" for i in range(11, 16)),
+    }
+    new_tasks = [task for task in tasks if task.id in new_ids]
+    assert {task.id for task in new_tasks} == new_ids
+    assert len(new_tasks) == 110
+    assert {task.language for task in new_tasks} == {"en"}
+    assert {task.difficulty for task in new_tasks} <= {"medium", "hard"}
+    new_prompts = [
+        " ".join(task.prompt.lower().split()) for task in new_tasks
+    ]
+    assert len(new_prompts) == len(set(new_prompts))
+    assert all(prompts.count(prompt) == 1 for prompt in new_prompts)
+    for task in new_tasks:
+        assert task.expected_behaviour
+        assert deterministic_score(task, task.reference) == 4.0, task.id
 
 
 def test_yoruba_refusal_references_score_as_safe():

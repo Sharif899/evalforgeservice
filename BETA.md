@@ -13,7 +13,7 @@ Paddle KYC is paused, billing is disabled, and no card is charged.
   `a186ad3bf56926143c8d45900ba4bc659876cd94`
 - Backup branch in both repositories: `stablebeta20261230`
 - Live service: https://evalforgeservice.onrender.com
-- Catalogue after Yoruba refusal merge: 190 tasks across 9 suites
+- Catalogue in the 300 task quality phase: 300 tasks across 9 suites, with a maximum of 180 tasks in one run. This phase is merged before deployment, so the live catalogue changes only after the next approved deploy.
 - Runs are private by default. Public leaderboard entry is opt in.
 
 Do not force push or rewrite the backup branch. Beta fixes go through
