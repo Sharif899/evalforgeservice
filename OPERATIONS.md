@@ -4,12 +4,7 @@
 
 Set `PUBLIC_BASE_URL` to the public HTTPS origin
 (`https://evalforgeservice.onrender.com` in production, already in
-`render.yaml`). If that variable is missing, blank or still a
-localhost value on Render, the service falls back to the
-`RENDER_EXTERNAL_URL` Render injects at runtime, so verification,
-reset and invitation links never point at localhost from the
-hosted service. An explicit non localhost `PUBLIC_BASE_URL` still
-wins, which is how a custom domain takes over. Production mail uses the Mailjet HTTPS API: Render
+`render.yaml`). Production mail uses the Mailjet HTTPS API: Render
 free web services block outbound SMTP ports 25, 465 and 587, so
 plain SMTP times out there even with correct credentials. Mailjet
 free needs no card and no sending domain, 200 emails a day.
@@ -25,24 +20,15 @@ then reports `mail_configured: true` without exposing any secret.
 SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
 `SMTP_FROM`, `SMTP_STARTTLS`) remains a fallback for hosts that
 allow it; use port 2525 where the provider offers it. When no
-provider is configured the API says `email_sent: false`; it never
-pretends mail was delivered. Mailjet success also requires a real
+provider is configured, password reset and resend verification
+still return the same generic note as for an unknown account, so
+they cannot enumerate accounts; the operator signal is the
+`mail_failed` log line, never a claim that mail was delivered. Mailjet success also requires a real
 message identifier in the response. A sandbox style success without
 one is logged as `mail_failed` with `missing_message_id`, and other
 Mailjet refusals log the safe error code, redacted error text and
 related field so account or sender restrictions are diagnosable from
 Render logs without exposing keys, recipients or message bodies.
-Optional `MAIL_REPLY_TO` sets the Reply-To header on Mailjet,
-Brevo and SMTP mail. Set it to a real inbox when `MAIL_FROM`
-moves to an authenticated sending subdomain with no mailbox, for
-example `support@evalforge.osogborent.com` sending with replies
-routed to the operator Gmail. It accepts a bare address or
-`Name <address>`; a malformed value is omitted rather than
-breaking verification or reset delivery.
-Mail keys, sender values and SMTP credentials are stripped of
-surrounding paste whitespace at startup, so a stray space or
-newline from a dashboard paste cannot turn a correct credential
-into a provider 401. Whitespace only values count as unset.
 Email proof after configuring:
 register a fresh account, receive and click the verification link,
 request and complete a password reset, sign in, submit a small

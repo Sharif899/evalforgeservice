@@ -448,6 +448,8 @@ h1, h2 {{ color: #1A6B45; }} table {{ border-collapse: collapse; width: 100%; ma
 th, td {{ border: 1px solid #E3E8E3; padding: 0.5em; text-align: left; vertical-align: top; }}
 th {{ background: #D6F0E3; }} a {{ color: #1A6B45; }}
 .verdict {{ background: #D6F0E3; padding: 1em; border-radius: 8px; }}
+.scroll {{ overflow-x: auto; }}
+.scroll td {{ overflow-wrap: anywhere; }}
 </style></head><body>
 <h1>Judge calibration workbench</h1>
 <p>Blind human grades against judge grades, both 0 to 4. A review never changes a stored score; this page measures the judge.</p>

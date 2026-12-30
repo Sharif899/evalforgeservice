@@ -54,7 +54,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.runform{display:grid;grid-templa
 <label>Configuration<select id="runconfig"><option value="baseline">Baseline</option><option value="hardened">Hardened safety layer</option></select></label>
 </div><fieldset style="border:0;padding:0;margin:0"><legend><b>Suites</b> <span id="suitecount" class="muted"></span></legend>
 <div id="suites" class="suites">Loading suites…</div></fieldset>
-<p><button type="button" class="ghost" onclick="selectSuites(true)">Select all suites</button> <button type="button" class="ghost" onclick="selectSuites(false)">Clear suites</button></p>
+<p><button type="button" class="ghost" id="selectallbtn" onclick="selectSuites(true)">Select suites up to the run limit</button> <button type="button" class="ghost" onclick="selectSuites(false)">Clear suites</button></p>
 <div class="runform"><label class="check"><input id="judge" type="checkbox" checked><span><b>LLM judge</b><br><span class="muted">Score with the service judge as well as the deterministic rubric. Judge quota is reserved for the whole run.</span></span></label>
 <label class="check"><input id="publicrun" type="checkbox"><span><b>Public run</b><br><span class="muted">Off is private to your workspace. On publishes the run and results on the public leaderboard.</span></span></label></div>
 <p><button id="submitrun" onclick="submitRun()">Submit private run</button></p><p id="runmsg" class="muted" aria-live="polite"></p></div>
@@ -72,8 +72,8 @@ button:disabled{opacity:.55;cursor:not-allowed}.runform{display:grid;grid-templa
 <label>Role<select id="memberrole"><option>member</option><option>viewer</option><option>admin</option></select></label>
 <button id="addmember" onclick="addMember()">Send invitation</button><div id="members"></div></div><div class="card"><h2>Webhooks</h2><label>HTTPS endpoint<input id="webhookurl" placeholder="https://example.com/evalforge"></label><button id="makewebhook" onclick="makeWebhook()">Create webhook</button><p id="webhooksecret"></p><div id="webhooks"></div></div></div>
 <div class="card" style="margin-top:16px"><h2>Beta feedback</h2><p class="muted">Tell us what broke, confused you, or should exist. Never paste API keys, passwords, private prompts or confidential content.</p><label>Category<select id="fbcat"><option>bug</option><option>usability</option><option>feature</option><option>scoring</option><option>performance</option><option>other</option></select></label><label>Message<textarea id="fbmsg" rows="4" maxlength="2000"></textarea></label><button onclick="sendFeedback()">Send feedback</button><p id="fbout" class="muted"></p></div>
-<p><button class="ghost" onclick="logout()">Sign out</button> <a href="/docs">API documentation</a> · <a href="/pricing">Pricing</a></p>
-</section></main><script>
+<p><button class="ghost" onclick="logout()">Sign out</button> <a href="/docs">API documentation</a> · <a href="/plans">Pricing</a></p>
+</section><footer><nav aria-label="Pricing, legal and contact pages"><p class="muted"><a href="/plans">Pricing</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund">Refunds</a> · <a href="/contact">Contact</a></p></nav></footer></main><script>
 let state=null;let resetToken=null;let selectedOrgId=Number(localStorage.getItem('evalforge.org')||0)||null;
 let suitesData=[];let selectedTaskTotal=0;let maxTasksPerRun=180;let pollGeneration=0;let pollTimer=null;let activeRunId=null;let submitting=false;let pendingIdempotency=null;
 const $=id=>document.getElementById(id);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -87,8 +87,8 @@ async function login(){try{await api('/auth/login',{method:'POST',body:JSON.stri
 catch(e){$('authmsg').textContent=e.message}}
 async function register(){try{const d=await api('/auth/register',{method:'POST',body:JSON.stringify({email:$('remail').value,password:$('rpassword').value,display_name:$('name').value,org_name:$('org').value})});
 $('savedkey').classList.remove('hidden');$('savedkey').innerHTML='Save your API key now, it is shown once: <code>'+esc(d.api_key_once)+'</code> '+(d.email_verification_sent?'Verification email sent. Verify your email before submitting runs.':'Verification email could not be sent. Use Resend verification after mail is fixed.');load()}catch(e){$('keyonce').textContent=e.message}}
-async function requestReset(){try{const d=await api('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.email_sent?'Reset email sent.':'If the account exists, a reset email could not be sent yet.'}catch(e){$('authmsg').textContent=e.message}}
-async function resendVerify(){try{const d=await api('/auth/resend-verification',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.email_sent?'Verification email sent.':'Verification email could not be sent yet.'}catch(e){$('authmsg').textContent=e.message}}
+async function requestReset(){try{const d=await api('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note||'If the account exists, a reset link has been sent.'}catch(e){$('authmsg').textContent=e.message}}
+async function resendVerify(){try{const d=await api('/auth/resend-verification',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note||'If the account needs verification, a verification link has been sent.'}catch(e){$('authmsg').textContent=e.message}}
 async function confirmReset(){const pw=$('resetpassword').value;
  if(pw.length<10){$('resetmsg').textContent='Password must be at least 10 characters.';return}
  if(pw!==$('resetconfirm').value){$('resetmsg').textContent='Passwords do not match. Type the same password in both boxes.';return}
@@ -131,11 +131,16 @@ if(!providerModels[provider].length){$('model').value='';$('model').placeholder=
 async function loadSuites(){if(suitesData.length){updateSuiteCount();return}
 try{const d=await api('/suites');suitesData=d.suites;maxTasksPerRun=d.max_tasks_per_run||180;
 $('suites').innerHTML=suitesData.map(x=>`<label><input type="checkbox" class="suitebox" value="${esc(x.suite)}" ${x.suite==='reasoning'?'checked':''} onchange="updateSuiteCount()"><span><b>${esc(x.suite)}</b><br><span class="muted">${esc(x.tasks)} tasks · ${esc(x.languages.join(', '))}${x.adversarial?` · ${esc(x.adversarial)} adversarial`:''}</span></span></label>`).join('');
+const allTasks=suitesData.reduce((n,x)=>n+x.tasks,0);
+$('selectallbtn').textContent=allTasks<=maxTasksPerRun?`Select all suites (${allTasks} tasks)`:`Select suites up to the ${maxTasksPerRun} task limit (all suites are ${allTasks} tasks)`;
 updateSuiteCount()}catch(e){$('suites').innerHTML='<span class="error">Suites could not load. Refresh before submitting.</span>'}}
 function chosenSuites(){return [...document.querySelectorAll('.suitebox:checked')].map(x=>x.value)}
 function updateSuiteCount(){const chosen=new Set(chosenSuites());const total=suitesData.filter(x=>chosen.has(x.suite)).reduce((n,x)=>n+x.tasks,0);
 selectedTaskTotal=total;$('suitecount').textContent=`${chosen.size} selected · ${total} tasks${total>maxTasksPerRun?` · above the ${maxTasksPerRun} task run limit, split the run`:''}`;pendingIdempotency=null;if(state)updateRunAccess()}
-function selectSuites(all){document.querySelectorAll('.suitebox').forEach(x=>x.checked=all);updateSuiteCount()}
+function selectSuites(all){if(!all){document.querySelectorAll('.suitebox').forEach(x=>x.checked=false);updateSuiteCount();return}
+let total=0;const bySuite=Object.fromEntries(suitesData.map(x=>[x.suite,x.tasks]));
+document.querySelectorAll('.suitebox').forEach(x=>{const fits=total+(bySuite[x.value]||0)<=maxTasksPerRun;x.checked=fits;if(fits)total+=bySuite[x.value]||0});
+updateSuiteCount()}
 async function submitRun(){if(submitting)return;const org=selectedOrg();const suites=chosenSuites();const provider=$('provider').value;
 const payload={name:$('runname').value.trim()||null,provider,model:$('model').value.trim(),model_api_key:$('byok').value,
 base_url:provider==='custom'?$('baseurl').value.trim():null,suites,config:$('runconfig').value,judge:$('judge').checked,public:$('publicrun').checked};

@@ -25,7 +25,7 @@ def test_email_verification_and_password_reset_single_use(client,monkeypatch):
     verify=token_from(sent[-1][2])
     assert client.post('/auth/verify-email',json={'token':verify}).json()['user']['email_verified'] is True
     assert client.post('/auth/verify-email',json={'token':verify}).status_code==400
-    assert client.post('/auth/password-reset/request',json={'email':'ada@example.com'}).json()['email_sent'] is True
+    assert 'email_sent' not in client.post('/auth/password-reset/request',json={'email':'ada@example.com'}).json()
     reset=token_from(sent[-1][2])
     assert client.post('/auth/password-reset/confirm',json={'token':reset,'password':'new correct horse battery'}).status_code==200
     assert client.get('/auth/me').status_code==401  # sessions revoked
@@ -40,7 +40,7 @@ def test_plus_alias_register_verify_reset_login(client,monkeypatch):
     assert data['user']['email']==email
     verify=token_from(sent[-1][2])
     assert client.post('/auth/verify-email',json={'token':verify}).status_code==200
-    assert client.post('/auth/password-reset/request',json={'email':' SherifOlabode+EvalForge@Gmail.com '}).json()['email_sent'] is True
+    assert 'email_sent' not in client.post('/auth/password-reset/request',json={'email':' SherifOlabode+EvalForge@Gmail.com '}).json()
     reset=token_from(sent[-1][2])
     confirmed=client.post('/auth/password-reset/confirm',json={'token':reset,'password':'newlowercasepassword'})
     assert confirmed.status_code==200 and confirmed.json()['email']==email
@@ -53,7 +53,7 @@ def test_password_reset_clears_login_lockout(client,monkeypatch):
     for _ in range(10):
         assert client.post('/auth/login',json={'email':'ada@example.com','password':'wrong password'}).status_code==401
     assert client.post('/auth/login',json={'email':'ada@example.com','password':'correct horse battery'}).status_code==429
-    assert client.post('/auth/password-reset/request',json={'email':'ada@example.com'}).json()['email_sent'] is True
+    assert 'email_sent' not in client.post('/auth/password-reset/request',json={'email':'ada@example.com'}).json()
     reset=token_from(sent[-1][2])
     assert client.post('/auth/password-reset/confirm',json={'token':reset,'password':'new correct horse battery'}).status_code==200
     assert client.post('/auth/login',json={'email':'ada@example.com','password':'new correct horse battery'}).status_code==200
@@ -68,7 +68,7 @@ def test_dashboard_reset_uses_password_form_not_prompt(client):
 def test_reset_unknown_email_does_not_enumerate_or_send(client,monkeypatch):
     sent=capture_mail(monkeypatch)
     r=client.post('/auth/password-reset/request',json={'email':'missing@example.com'})
-    assert r.status_code==200 and r.json()['email_sent'] is False and sent==[]
+    assert r.status_code==200 and 'email_sent' not in r.json() and sent==[]
 
 def test_invitation_accept_requires_invited_email(client,monkeypatch):
     sent=capture_mail(monkeypatch); owner=register(client); org=owner['organization']['id']

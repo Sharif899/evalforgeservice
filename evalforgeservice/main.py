@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 import logging,time,uuid
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from . import __version__
@@ -87,13 +88,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_legal.router)
     app.include_router(routes_beta.router)
 
+    @app.exception_handler(RequestValidationError)
+    async def validation_errors(request: Request, exc: RequestValidationError):
+        # Never echo submitted values back: pydantic errors carry the
+        # raw input (passwords, provider keys, tokens) and a ctx that
+        # can embed it too. Keep only where and what failed.
+        detail = [
+            {key: error[key] for key in ("type", "loc", "msg") if key in error}
+            for error in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         started=time.monotonic(); request_id=uuid.uuid4().hex
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > 1_000_000:
-            return JSONResponse(status_code=413, content={"detail": "request body too large"})
-        response = await call_next(request)
+            response = JSONResponse(status_code=413, content={"detail": "request body too large"})
+        else:
+            response = await call_next(request)
         log.info("http_request",extra={"event":"http_request","request_id":request_id,"method":request.method,"path":request.url.path,"status":response.status_code,"duration_ms":round((time.monotonic()-started)*1000,2)})
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")

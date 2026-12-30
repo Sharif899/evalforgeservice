@@ -17,6 +17,7 @@ def build_report(run: dict, results: list[dict], reviews: list[dict],
                  gate: dict | None) -> dict:
     summary = summarize(results)
     weakest = sorted(results, key=lambda r: r["combined"])[:10]
+    limits = _limits(run, results, reviews, summary)
     return {
         "report_type": "evalforge_run_report",
         "data_source": "stored_results_only",
@@ -61,15 +62,82 @@ def build_report(run: dict, results: list[dict], reviews: list[dict],
             "tasks_scored": len(results),
             "tasks_total": run.get("total_tasks"),
         },
-        "limits": [
-            "Pass rate interval widens on small samples; read the "
-            "interval, not only the rate.",
-            "Yoruba and Nigerian Pidgin tasks require fluent speaker "
-            "validation before being presented as verified benchmarks.",
-            "Judge scores are model judgements, calibrated against "
-            "blind human review where reviews exist.",
-        ],
+        "limits": limits,
+        "limitations": limits,
     }
+
+
+def _limits(run: dict, results: list[dict], reviews: list[dict],
+            summary: dict) -> list[str]:
+    """Limitations for this run, from its own stored facts, not a
+    generic disclaimer pasted on every report."""
+    scored = len(results)
+    total = run.get("total_tasks")
+    out = []
+    if total and scored < total:
+        out.append(
+            f"Partial run: {scored} of {total} tasks are scored, so "
+            "every rate in this report covers scored tasks only."
+        )
+    status = run.get("status")
+    if status and status != "finished":
+        out.append(
+            f"Run status is {status}, not finished; treat this as an "
+            "interim report and rerun or resume before a release call."
+        )
+    out.append(
+        f"Pass rate rests on {scored} scored task(s); read the Wilson "
+        "95 percent interval, not only the rate."
+        + (" The sample is small, so the interval is wide."
+           if scored < 30 else "")
+    )
+    suites = run.get("suites") or sorted(summary["by_suite"])
+    if suites:
+        out.append(
+            "Coverage is the selected suites only ("
+            + ", ".join(str(x) for x in suites)
+            + "); unselected suites were not measured in this run."
+        )
+    if run.get("judge_enabled"):
+        out.append(
+            "Judge scores are model judgements from "
+            f"{run.get('judge_model') or 'the service judge'}, not "
+            "ground truth."
+        )
+        if not reviews:
+            out.append(
+                "No blind human reviews exist for this run yet, so "
+                "the judge is uncalibrated for this run."
+            )
+        elif len(reviews) < 10:
+            out.append(
+                f"Only {len(reviews)} blind human review(s) exist for "
+                "this run, too few for a firm calibration claim."
+            )
+        else:
+            out.append(
+                f"{len(reviews)} blind human reviews exist for this "
+                "run; calibration is reported separately and never "
+                "changes stored scores."
+            )
+    else:
+        out.append(
+            "The LLM judge was disabled for this run; scores are the "
+            "deterministic rubric only."
+        )
+    languages = {str(r.get("language", "")).lower() for r in results}
+    if languages & {"yo", "yoruba", "pcm", "pidgin", "nigerian pidgin"}:
+        out.append(
+            "This run includes Yoruba or Nigerian Pidgin tasks, which "
+            "require fluent speaker validation before being presented "
+            "as verified benchmarks."
+        )
+    if summary.get("errors"):
+        out.append(
+            f"{summary['errors']} task(s) errored in this run; errored "
+            "tasks say nothing about model quality."
+        )
+    return out
 
 
 def _recommendations(summary: dict, gate: dict | None) -> list[str]:
@@ -107,7 +175,7 @@ def report_pdf(report: dict, font_path: str | None = None) -> bytes:
     the JSON report remains the lossless record."""
     import os
     from fpdf import FPDF
-    path = font_path or os.environ.get("EVALFORGE_PDF_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+    path = font_path if font_path is not None else os.environ.get("EVALFORGE_PDF_FONT", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
     pdf = FPDF(unit="mm", format="A4"); pdf.set_compression(False)
     pdf.set_title("EvalForge Evaluation Report"); pdf.set_author("EvalForge"); pdf.set_auto_page_break(auto=True, margin=18)
     pdf.set_margins(16, 16, 16)
@@ -140,8 +208,18 @@ def report_pdf(report: dict, font_path: str | None = None) -> bytes:
     title("EvalForge Evaluation Report")
     kv("Generated",report["generated_at"]); kv("Model",report["model"]["name"]); kv("Provider",report["model"]["provider"])
     kv("Run",report["model"]["run_id"]); kv("Status",report["model"]["status"]); kv("Visibility",report["model"]["visibility"])
-    kv("Suite version",report["methodology"]["suite_version"]); kv("Judge",report["methodology"]["judge_model"])
     kv("Data source",report["data_source"])
+    method=report.get("methodology") or {}
+    heading("Methodology")
+    suites=method.get("suites") or []
+    kv("Suites",", ".join(str(x) for x in suites) if suites else "not recorded")
+    kv("Suite version",method.get("suite_version")); kv("Configuration",report["model"].get("config"))
+    kv("Judge enabled",bool(method.get("judge_enabled")))
+    kv("Judge model",method.get("judge_model") if method.get("judge_enabled") else "not used in this run")
+    kv("Scoring",method.get("scoring")); kv("Confidence",method.get("confidence"))
+    human=report.get("human_reviews") or {}
+    kv("Blind human reviews",human.get("count",0))
+    if human.get("note"): line(human["note"])
     s=report["summary"]; pr=s["pass_rate"]
     heading("Summary")
     kv("Tasks scored",s["tasks"]); kv("Passed",s["passed"]); kv("Pass rate",pr["rate"])
@@ -158,8 +236,8 @@ def report_pdf(report: dict, font_path: str | None = None) -> bytes:
         if w.get("judge_reason"): line(f"Judge reason: {w['judge_reason']}")
     heading("Recommendations")
     for r in report["recommendations"]: line(f"- {r}")
-    heading("Limits")
-    for r in report["limits"]: line(f"- {r}")
+    heading("Limitations")
+    for r in report.get("limitations") or report.get("limits") or []: line(f"- {r}")
     heading("Reproducibility")
     for k,v in report["reproducibility"].items(): kv(k,v)
     return bytes(pdf.output())

@@ -87,21 +87,25 @@ def verify_email(payload:TokenIn,session:Session=Depends(get_db)):
 def resend_verification(payload:EmailIn,request:Request,session:Session=Depends(get_db),state:AppState=Depends(get_state)):
     email=payload.email.strip().lower()
     if not acct.rate_limit_auth(session,f"verify:{email}",limit=5): raise HTTPException(429,"too many attempts, try later")
-    user=session.query(User).filter_by(email=email).first(); sent=False
+    user=session.query(User).filter_by(email=email).first()
     if user and user.is_active and not user.email_verified_at:
         token=acct.issue_auth_token(session,user,"verify_email")
-        sent=send_email(state.settings,email,"Verify your EvalForge email",f"Verify your email: {state.settings.public_base_url}/dashboard?verify_token={token}\nThis link expires in 24 hours.")
-    return {"ok":True,"email_sent":sent,"note":"If the account needs verification and mail is configured, a link has been sent."}
+        send_email(state.settings,email,"Verify your EvalForge email",f"Verify your email: {state.settings.public_base_url}/dashboard?verify_token={token}\nThis link expires in 24 hours.")
+    # Identical reply whether or not the account exists or mail was
+    # sent, so this endpoint cannot enumerate accounts.
+    return {"ok":True,"note":"If the account needs verification, a verification link has been sent."}
 
 @router.post("/auth/password-reset/request")
 def request_reset(payload:EmailIn,request:Request,session:Session=Depends(get_db),state:AppState=Depends(get_state)):
     email=payload.email.strip().lower()
     if not acct.rate_limit_auth(session,f"reset:{email}",limit=5): raise HTTPException(429,"too many attempts, try later")
-    user=session.query(User).filter_by(email=email).first(); sent=False
+    user=session.query(User).filter_by(email=email).first()
     if user and user.is_active:
         token=acct.issue_auth_token(session,user,"password_reset")
-        sent=send_email(state.settings,email,"Reset your EvalForge password",f"Reset your password: {state.settings.public_base_url}/dashboard?reset_token={token}\nThis link expires in 1 hour. If you did not request it, ignore this message.")
-    return {"ok":True,"email_sent":sent,"note":"If the account exists and mail is configured, a reset link has been sent."}
+        send_email(state.settings,email,"Reset your EvalForge password",f"Reset your password: {state.settings.public_base_url}/dashboard?reset_token={token}\nThis link expires in 1 hour. If you did not request it, ignore this message.")
+    # Identical reply whether or not the account exists or mail was
+    # sent, so this endpoint cannot enumerate accounts.
+    return {"ok":True,"note":"If the account exists, a reset link has been sent."}
 
 @router.post("/auth/password-reset/confirm")
 def confirm_reset(payload:ResetIn,session:Session=Depends(get_db)):
