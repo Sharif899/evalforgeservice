@@ -8,7 +8,7 @@ from .. import quotas
 from ..dbmodels import ApiKey, AuditEvent, KeyUsage, Membership, Organization, OrganizationInvite, Result, Run, User, UserSession, WebhookDelivery, WebhookEndpoint, ROLES
 from ..security import hash_api_key
 from ..services import accounts as acct
-from .deps import AppState,get_db,get_state,require_session_user
+from .deps import AppState,get_db,get_state,reject_cross_site_session_mutation,require_session_user
 from ..services.mail import send_email
 from ..services.webhooks import EVENTS,deliver_due,validate_webhook_url
 
@@ -112,7 +112,8 @@ def confirm_reset(payload:ResetIn,session:Session=Depends(get_db)):
     return {"ok":True,"email":user.email,"note":"Password changed. Sign in again."}
 
 @router.post("/auth/logout")
-def logout(response:Response,session:Session=Depends(get_db),evalforge_session:str|None=Cookie(default=None)):
+def logout(request:Request,response:Response,session:Session=Depends(get_db),evalforge_session:str|None=Cookie(default=None)):
+    reject_cross_site_session_mutation(request)
     if evalforge_session:
         row=session.query(UserSession).filter_by(token_hash=hash_api_key(evalforge_session)).first()
         if row: row.revoked_at=time.time(); session.commit()
@@ -291,15 +292,22 @@ def org_audit(org_id:int,limit:int=50,session:Session=Depends(get_db),user_id:in
     return {"events":[r.as_dict() for r in rows]}
 
 @router.get("/dashboard/summary")
-def dashboard_summary(session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
+def dashboard_summary(org_id:int|None=None,session:Session=Depends(get_db),user_id:int=Depends(require_session_user)):
     orgs=acct.orgs_for_user(session,user_id); org_ids=[o["id"] for o in orgs]
-    runs=(session.query(Run).filter((Run.created_by_user_id==user_id)|(Run.org_id.in_(org_ids) if org_ids else False))
+    if org_id is not None and org_id not in org_ids:
+        raise HTTPException(404,"organization not found")
+    run_filter=((Run.created_by_user_id==user_id)|(Run.org_id.in_(org_ids) if org_ids else False))
+    if org_id is not None:
+        run_filter=((Run.org_id==org_id)
+                    | ((Run.created_by_user_id==user_id)
+                       & (Run.org_id.is_(None))))
+    runs=(session.query(Run).filter(run_filter)
           .order_by(Run.created_at.desc()).limit(100).all())
     keys=session.query(ApiKey).filter_by(user_id=user_id,is_active=True).all()
     usage=[]
     for k in keys:
         today=quotas.key_tasks_today(session,k.id)
-        usage.append({"key_id":k.id,"name":k.name,"daily_task_cap":k.daily_task_cap,
+        usage.append({"key_id":k.id,"org_id":k.org_id,"name":k.name,"daily_task_cap":k.daily_task_cap,
                       "tasks_submitted_today":today,"tasks_remaining_today":max(0,k.daily_task_cap-today)})
     history=[]
     for r in reversed(runs[:30]):
@@ -309,5 +317,6 @@ def dashboard_summary(session:Session=Depends(get_db),user_id:int=Depends(requir
                         "created_at":r.created_at,"mean_combined":mean,
                         "pass_rate":round(sum(1 for x in results if x.passed)/len(results),3) if results else None})
     return {"user":session.get(User,user_id).as_dict(),"organizations":orgs,
+            "selected_org_id":org_id,
             "runs":[r.as_dict() for r in runs[:50]],"history":history,"usage":usage,
             "billing_enabled":False}

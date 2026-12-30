@@ -87,6 +87,12 @@ def _replay(session: Session, key_row, idempotency_key,
     )
     if existing is None:
         return None
+    if (existing.org_id or None) != (getattr(key_row, "org_id", None) or None):
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency-Key was already used in another "
+            "organisation",
+        )
     if existing.idempotency_fingerprint != _fingerprint(payload):
         raise HTTPException(
             status_code=409,

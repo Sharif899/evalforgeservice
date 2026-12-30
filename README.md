@@ -8,7 +8,7 @@
 
 **Hosted LLM evaluation, benchmarking, red teaming and judge calibration for teams that need evidence before release, running entirely on free tiers.**
 
-EvalForge Service turns model checking from a one off notebook score into a stored, repeatable release decision. A verified user creates a workspace, saves an API key shown once, and submits a model through the API with their own provider key. The service queues the run in Postgres, evaluates it against 190 versioned tasks, scores every answer with a deterministic rubric plus an LLM judge, stores the judge rationale, and applies an explicit release gate. Runs are private by default. Only an explicit public opt in publishes a run on the leaderboard. Blind human review, calibration statistics, paired comparison, JSON and Unicode PDF reports, signed webhooks and audit events are built into the same service.
+EvalForge Service turns model checking from a one off notebook score into a stored, repeatable release decision. A verified user creates a workspace, saves an API key shown once, and submits a model from the dashboard or API with their own provider key. The service queues the run in Postgres, evaluates it against 190 versioned tasks, scores every answer with a deterministic rubric plus an LLM judge, stores the judge rationale, and applies an explicit release gate. Runs are private by default. Only an explicit public opt in publishes a run on the leaderboard. Blind human review, calibration statistics, paired comparison, JSON and Unicode PDF reports, signed webhooks and audit events are built into the same service.
 
 This is a controlled limited beta, not a public paid launch and not a certification product. The honest limits are stated in this README beside the proof, because an evaluation product that hides its own uncertainty is not worth trusting.
 
@@ -23,14 +23,14 @@ Verified on 30 December 2026 against the live service and this repository.
 | Dashboard | https://evalforgeservice.onrender.com/dashboard |
 | Health | Status ok, PostgreSQL connected, worker running, judge enabled, mail configured, queue empty at check time |
 | Catalogue | 190 versioned tasks across 9 suites |
-| Tests | 273 passed and 1 skipped in a fresh rerun on 30 December 2026 |
+| Tests | 282 passed and 1 skipped in a fresh rerun on 30 December 2026 |
 | Accounts | Registration, email verification, password reset, login and authenticated dashboard proved live |
 | Email sender | `support@evalforge.osogborent.com` through Mailjet |
 | Email authentication | Mailjet domain validated, SPF good, DKIM good, DMARC monitoring record published |
 | Inbox proof | A live password reset message from the authenticated sender landed in Gmail Inbox, not Spam |
 | Billing | Disabled. No checkout is enabled and nothing charges a card |
 | Paddle | Merchant account created for EvalForge. Identity, bank and tax verification are paused for the owner to complete at home |
-| Dashboard limit | Dashboard covers account, workspace, usage, keys, history, reports, team, webhooks and beta feedback. Run submission is API only today |
+| Dashboard | Account, organisation switcher, run submission with private or public choice, suite and provider selection, BYOK, judge toggle, status polling, weakest tasks, full results, queued run cancel, usage, keys, history, reports, team, webhooks and beta feedback |
 | Judge trust | Judge scoring and rationale are live. Public blind human calibration is not yet large enough to call the judge calibrated |
 | Language trust | Five Yoruba refusal tasks passed owner fluent review. Wider Yoruba and Nigerian Pidgin validation is still owed |
 
@@ -81,10 +81,10 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 273 passed and 1 skipped, rerun 30 December 2026 |
+| Automated tests | 282 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 190 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 33 tasks, Nigerian Pidgin 32 tasks |
-| Python code | 12,592 lines across the service package and the test suite, counted 30 December 2026 |
+| Python code | 13,044 lines across the service package and the test suite, counted 30 December 2026 |
 | Live service | https://evalforgeservice.onrender.com |
 | Database | Neon free tier since 28 December 2026, named in `render.yaml` |
 | Paid services | None required for the beta deployment |
@@ -174,7 +174,7 @@ Submitters bring their own model key per run, so the operator never pays for str
 - Owner scoped private runs by default, with public leaderboard opt in per run. Private runs return 404 to everyone except the submitting key and admins, and never appear on boards or in global calibration.
 - Idempotent submission with an Idempotency Key header, per key submission rate limiting, and bounded input sizes with unknown fields rejected.
 - Judge model allowlist, whole run judge reservation at submission, and the judge rationale stored with every result.
-- Accounts with hashed passwords and sessions, organisations with owner admin member viewer roles, self service API keys, dashboard with score history charts, evaluation history, compare, usage and reports. JSON and PDF run reports, paired run comparison, and honest pricing with billing disabled. No fake checkout.
+- Accounts with hashed passwords and sessions, organisations with owner admin member viewer roles, self service API keys, dashboard run submission, status polling, results, score history charts, evaluation history, compare, usage and reports. JSON and PDF run reports, paired run comparison, and honest pricing with billing disabled. No fake checkout.
 - Submitter API keys, hashed in the database, plus one admin key for the operator.
 - Async job queue backed by the database. The worker claims the oldest queued job in one atomic update, so two workers never take the same job.
 - Worker lease with heartbeat: a claimed job carries a lease expiry, the worker renews it while running, and only an expired lease is requeued. The runner skips tasks that already have a result, so a run is never lost and never scored twice. After three attempts a job gives up and the run is marked failed with the error recorded.
@@ -202,7 +202,7 @@ Phase 3 numbers for the harness, kept as reference: Gemini 3.07 mean with 66.1 p
 - Invitations are accepted only by the invited email address. Direct member addition without consent is disabled.
 - Removing a member revokes that member organisation keys, so access does not survive removal.
 - The dashboard shows workspace, role, usage today, API keys, score history, evaluation history, report links, comparison, team members, invitations, webhooks and beta feedback.
-- The dashboard does not yet submit runs, poll run status, show full results, cancel runs, switch organisations or toggle public visibility. Those actions remain API first in beta.
+- The dashboard submits private or public runs with suite, provider, model, configuration, BYOK and judge controls. It polls queued and running runs, shows gate reasons, weakest tasks and full results, cancels queued runs, and switches organisation with server side membership and role checks. Viewer role remains read only.
 
 ### Email And Webhooks
 
@@ -289,7 +289,7 @@ flowchart TD
   B --> C[Verification mail from authenticated sender]
   C --> D[Verify email and sign in]
   D --> E[Save API key shown once]
-  E --> F[Submit private run through API]
+  E --> F[Submit private run from dashboard or API]
   F --> G[Worker scores tasks and stores rationale]
   G --> H[Gate verdict and reports]
   H --> I[Beta feedback from dashboard]
@@ -297,7 +297,7 @@ flowchart TD
   J --> K[Fix blocker or state honest limit]
 ```
 
-The account flow and the evaluation flow meet at the API key. That boundary is intentional in beta: identity, workspace and feedback are dashboard work, while run submission stays explicit, scriptable and auditable through the API until the dashboard form is built properly.
+The dashboard and API share the same run service, quota, judge reservation, tenant isolation and audit path. The dashboard is the guided route for beta users. The API remains the scriptable route for CI and repeat evaluations.
 
 ## Tech Stack
 
@@ -308,7 +308,7 @@ The account flow and the evaluation flow meet at the API key. That boundary is i
 | HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
 | Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
 | Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
-| Tests | pytest 8.3.4 | 273 tests with one opt in live smoke test |
+| Tests | pytest 8.3.4 | 282 tests with one opt in live smoke test |
 | Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
 | Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
 
@@ -560,7 +560,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **273 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **282 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -637,13 +637,13 @@ Five minutes, no key needed for the public proof:
 5. Open https://evalforgeservice.onrender.com/plans and confirm billing disabled with no checkout.
 6. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including thin data rules.
 7. Open https://evalforgeservice.onrender.com/docs and inspect run submission, beta feedback, reports, comparison and webhook schemas.
-8. Clone the repository and run the test command above. Expect 273 passed and 1 skipped.
+8. Clone the repository and run the test command above. Expect 282 passed and 1 skipped.
 9. Read [BETA.md](BETA.md), [FINAL_REVIEW.md](FINAL_REVIEW.md), [COMMERCIAL.md](COMMERCIAL.md) and [OPERATIONS.md](OPERATIONS.md) for beta proof, launch decision, commercial limits and operator runbook.
 
 ## Roadmap
 
 - Complete first beta user proof: registration, verification, first private run, report review and feedback from invited users.
-- Build dashboard run submission, status polling, results view, cancel control, public visibility toggle and organisation switcher before widening self serve beta.
+- Prove the dashboard first run journey with invited beta users on desktop and mobile before widening self serve beta.
 - Grow the blind review pool past 30 paired grades per judge so calibration verdicts move from indicative to measured.
 - Complete fluent validation for wider Yoruba and Nigerian Pidgin suites, then publish the validation method and changes.
 - Rename or rebuild tool use, agentic and long context suites so simulation limits cannot be mistaken for executed tools, stateful agents or true long context.
@@ -666,7 +666,7 @@ commercial review, launch decision, security findings and limits.
 - SQLite is the local default. Durable hosting needs Postgres through `DATABASE_URL`; the live service uses Neon free tier.
 - The in process worker is one process. Real load belongs on the standalone worker.
 - 190 tasks is a screening and release gate suite, not proof of open ended model quality.
-- Dashboard run submission does not exist yet. Beta users must submit through the API, and that friction is part of the feedback being collected.
+- Dashboard run submission is new in limited beta and still needs first user proof on desktop and mobile. The API remains available for scripted runs.
 - Tool use, agentic and long context suites are text simulations today, not executed tools, stateful agents or true long context measurement.
 - Wider Yoruba and Nigerian Pidgin scores are not fully fluent validated yet.
 - Paddle verification and Nigeria payout are not complete, so subscriptions and checkout remain disabled.

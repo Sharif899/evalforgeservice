@@ -77,16 +77,19 @@ Sherif Olabode, EvalForge
    if no message arrives.
 5. Sign in and check Workspace, Usage today, API keys and Evaluation
    history load on desktop and mobile.
-6. Submit a small first run through the API guide below. Start with
-   one suite or a few task ids, not the full catalogue.
-7. Poll the run, open the JSON and PDF reports, then send feedback
-   from the Beta feedback card on the dashboard.
+6. Submit a small first run from the Run evaluation card. Choose the
+   organisation, provider, model and suites, enter your provider key,
+   and keep Public run off for a private run. Start with one suite,
+   not the full catalogue.
+7. Watch status polling, weakest tasks and full results on the
+   dashboard, open the JSON and PDF reports, then send feedback from
+   the Beta feedback card.
 
 ## Submit an evaluation
 
-The dashboard does not yet have a run submission form. Beta users
-submit through the API, and that limitation is part of the feedback
-we want. Use your EvalForge key in `X-Api-Key`. Put your model
+The dashboard Run evaluation card is the guided route. The API below
+remains available for scripted runs. Use your EvalForge key in
+`X-Api-Key`. Put your model
 provider key only in `model_api_key` in the request body over HTTPS.
 It is encrypted for the run and wiped on normal terminal paths.
 
@@ -171,8 +174,9 @@ another user.
   Mailjet HTTPS mail and `PUBLIC_BASE_URL` configured and tested
   (Render free blocks SMTP ports). Without that,
   external users cannot verify and therefore cannot submit runs.
-- Dashboard has no run submission form, status polling, results view,
-  cancel control, public toggle or organisation switcher yet.
+- Dashboard run submission is new in beta. Report any confusing
+  provider, suite, visibility, polling, results or organisation
+  switching step through Beta feedback.
 - Free tier hosting and a single worker queue can be slow. Judge
   quota is capped daily and can queue or refuse work honestly.
 - BYOK only for the model under test. Do not send sensitive content
