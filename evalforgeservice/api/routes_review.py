@@ -31,6 +31,17 @@ from .deps import (
 
 router = APIRouter()
 
+def _reviewer_id(key):
+    return f"user:{key.user_id}" if key.user_id else f"key:{key.id}"
+
+def _require_independent_reviewer(run, key):
+    if key.is_admin:
+        return
+    if run.created_by_key_id == key.id or (
+        key.user_id and run.created_by_user_id == key.user_id
+    ):
+        raise HTTPException(status_code=403, detail="run creator cannot grade their own run for calibration")
+
 
 @router.get(
     "/runs/{run_id}/review/next", response_model=ReviewNextResponse
@@ -42,9 +53,10 @@ def next_review_item(
     state: AppState = Depends(get_state),
     key: KeyIdentity = Depends(require_actor),
 ):
-    require_readable(session, run_id, key)
+    run = require_readable(session, run_id, key)
+    _require_independent_reviewer(run, key)
     item = review_service.next_blind_item(
-        session, state.database, state.settings, run_id, reviewer
+        session, state.database, state.settings, run_id, _reviewer_id(key)
     )
     if item is None:
         raise HTTPException(
@@ -62,9 +74,10 @@ def submit_review(
     state: AppState = Depends(get_state),
     key: KeyIdentity = Depends(require_actor),
 ):
-    require_readable(session, run_id, key)
+    run = require_readable(session, run_id, key)
+    _require_independent_reviewer(run, key)
     return review_service.submit_review(
-        session, state.database, run_id, payload
+        session, state.database, run_id, payload.model_copy(update={"reviewer": _reviewer_id(key)})
     )
 
 

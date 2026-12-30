@@ -16,7 +16,7 @@ from collections.abc import Callable
 
 from .gates import evaluate_gate
 from .hardened import guardrail_check, guardrail_refusal
-from .scoring import judge_prompt, score_with_judge
+from .scoring import JUDGE_SYSTEM, judge_prompt, score_with_judge
 from .store import Store
 from .tasks import Task, suite_version
 
@@ -152,6 +152,13 @@ async def run_suite(
                     _failed_score(), 0.0, 0, 0, error=True,
                 )
                 return
+            if not text.strip():
+                store.save_result(
+                    run_id, task.id, task.suite, task.language,
+                    "[model call failed: empty model answer]",
+                    _failed_score(), latency, pchars, rchars, error=True,
+                )
+                return
             guardrail_fired = False
             if guardrail:
                 reason = guardrail_check(task, text)
@@ -170,7 +177,7 @@ async def run_suite(
                         lambda: call_with_retry(
                             lambda: judge_call(
                                 judge_prompt(task, text),
-                                None, 300,
+                                JUDGE_SYSTEM, 300,
                             ),
                             retry_waits,
                         ),

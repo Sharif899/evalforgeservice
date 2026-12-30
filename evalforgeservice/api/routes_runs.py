@@ -44,8 +44,8 @@ def submit_run(
         default=None, alias="Idempotency-Key", max_length=200
     ),
 ):
-    if key.org_role == 'viewer':
-        raise HTTPException(status_code=403, detail='viewer role cannot submit runs')
+    if key.org_id and key.org_role not in ('owner', 'admin', 'member'):
+        raise HTTPException(status_code=403, detail='member role required to submit runs')
     return run_service.submit_run(
         session, state.settings, state.database, state.vault,
         state.judge_service, key, payload,
@@ -137,12 +137,15 @@ def cancel_run(
     run = session.get(Run, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="run not found")
-    if run.created_by_key_id != key.id and (key.user_id is None or run.created_by_user_id != key.user_id) and not key.is_admin and key.org_role not in ('owner','admin'):
-        raise HTTPException(
-            status_code=403,
-            detail="only the key that submitted this run, or an admin, "
-            "can cancel it",
-        )
+    allowed = key.is_admin or run.created_by_key_id == key.id or (
+        key.user_id is not None and run.created_by_user_id == key.user_id
+    )
+    if not allowed and run.org_id and key.user_id:
+        from ..services.accounts import membership
+        member = membership(session, run.org_id, key.user_id)
+        allowed = member is not None and member.role in ('owner', 'admin')
+    if not allowed:
+        raise HTTPException(status_code=404, detail="run not found")
     cancelled = run_service.cancel_run(session, state.database, run_id)
     if cancelled is None:
         raise HTTPException(status_code=404, detail="run not found")

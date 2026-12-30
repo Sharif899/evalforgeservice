@@ -7,9 +7,7 @@ never reads a model key from its own environment for a submitted run.
 
 The judge is the opposite: it runs on Sherif's own keys, behind a
 daily cap, and it is the only model call the service pays for out of
-his free quota. Judge keys come from the environment first, and on
-this machine fall back to the Secure Vault surrogate, the same
-pattern evalscore uses. A key is never logged, printed, or stored.
+his free quota. Judge keys come from the environment only. A key is never logged, printed, or stored.
 """
 
 from __future__ import annotations
@@ -17,7 +15,6 @@ from __future__ import annotations
 import ipaddress
 import json
 import socket
-import sys
 import time
 import urllib.error
 import urllib.parse
@@ -108,9 +105,12 @@ class ChatClient:
         started = time.monotonic()
         try:
             with opener.open(request, timeout=timeout) as response:
-                body = json.loads(response.read().decode("utf-8"))
+                raw = response.read(1_000_001)
+                if len(raw) > 1_000_000:
+                    raise ModelError("provider response too large")
+                body = json.loads(raw.decode("utf-8"))
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:300]
+            detail = exc.read(4096).decode("utf-8", errors="replace")[:300]
             # A provider error body must never carry the key back
             # into a persisted run error.
             if self._api_key:
@@ -136,52 +136,37 @@ def _validate_custom_base_url(base_url: str) -> str:
     https only, no embedded credentials, no localhost or private,
     loopback, link local, reserved or multicast addresses, whether
     written as an IP literal or resolved from a hostname. A hostname
-    that does not resolve here is allowed through, because the call
-    itself will fail; DNS rebinding between this check and the call
-    remains a known residual risk of any custom endpoint feature.
+    DNS failure fails closed. DNS rebinding between this check and
+    the call remains a known residual risk of any custom endpoint.
     """
     parsed = urllib.parse.urlparse(base_url.strip())
     if parsed.scheme != "https" or not parsed.hostname:
         raise ModelError("custom base_url must be an https URL")
     if parsed.username or parsed.password:
         raise ModelError("custom base_url must not embed credentials")
+    if parsed.query or parsed.fragment:
+        raise ModelError("custom base_url must not contain query or fragment")
+    if parsed.port not in (None, 443):
+        raise ModelError("custom base_url must use port 443")
     host = parsed.hostname.rstrip(".").lower()
-    if host == "localhost" or host.endswith((".localhost", ".local",
-                                             ".internal")):
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
         raise ModelError("custom base_url must be a public host")
-    addresses = []
     try:
         addresses = [ipaddress.ip_address(host)]
     except ValueError:
         try:
             infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
-            addresses = [ipaddress.ip_address(info[4][0])
-                         for info in infos]
-        except (OSError, ValueError):
-            addresses = []
-    blocked = [
-        ipaddress.ip_network(network)
-        for network in (
-            "0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8",
-            "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/29",
-            "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16",
-            "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4",
-            "240.0.0.0/4", "::1/128", "64:ff9b::/96", "100::/64",
-            "2001::/32", "2001:db8::/32", "fc00::/7", "fe80::/10",
-            "ff00::/8",
-        )
-    ]
-    # An explicit block list, not is_global: some resolvers answer
-    # with shared or benchmark range proxy addresses for public
-    # hosts, and those are not internal services.
+            addresses = [ipaddress.ip_address(info[4][0]) for info in infos]
+        except (OSError, ValueError) as exc:
+            raise ModelError("custom base_url host does not resolve") from exc
+    if not addresses:
+        raise ModelError("custom base_url host does not resolve")
     for address in addresses:
         mapped = getattr(address, "ipv4_mapped", None)
         if mapped is not None:
             address = mapped
-        if any(address in network for network in blocked):
-            raise ModelError(
-                "custom base_url must resolve to a public address"
-            )
+        if not address.is_global:
+            raise ModelError("custom base_url must resolve to a public address")
     return base_url.strip().rstrip("/")
 
 
@@ -291,40 +276,15 @@ def supported_models() -> list[dict]:
     return out
 
 
-def _vault_surrogate(connector: str) -> str | None:
-    """Resolve a Secure Vault surrogate for a connector, the way the
-    sanctioned gemini_chat helper does. Returns None when the helper
-    is not on this machine, so deployed use falls back to env keys
-    only. The surrogate is exchanged for the real key by authd on
-    the approved request; it is never the key itself."""
-    sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
-    try:
-        from dynamic_credentials import dynamic_credential_entry
-    except ImportError:
-        return None
-    entry = dynamic_credential_entry(connector, "access_token")
-    if entry.get("placement") != "bearer_header":
-        return None
-    return str(entry["surrogate"]).strip()
-
-
 def judge_api_key(provider: str, settings) -> str:
-    """The judge key for a provider: environment first, then the
-    Secure Vault surrogate on this machine. Raises ModelError when
-    neither is available, so the caller can say plainly that judging
-    is off rather than inventing a score."""
+    """The judge key from the environment only."""
+    key = ""
     if provider == "gemini":
-        if settings.gemini_api_key:
-            return settings.gemini_api_key
-        surrogate = _vault_surrogate("custom.gemini")
-        if surrogate:
-            return surrogate
-    if provider == "groq":
-        if settings.groq_api_key:
-            return settings.groq_api_key
-        surrogate = _vault_surrogate("custom.groq")
-        if surrogate:
-            return surrogate
+        key = settings.gemini_api_key
+    elif provider == "groq":
+        key = settings.groq_api_key
+    if key:
+        return key
     raise ModelError(f"no judge key available for provider {provider}")
 
 

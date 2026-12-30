@@ -82,14 +82,14 @@ def test_client_submit_and_wait(
         assert final["status"] == "finished"
         assert final["done_tasks"] == 2
         detail = svc.run_detail(run_id)
-        assert detail["gate"]["passed"] is True
+        assert detail["gate"]["passed"] is False  # two tasks, below release coverage
         board = svc.leaderboard()
         assert len(board) == 1
         assert board[0]["model"] == "gemini-3.5-flash-lite"
 
 
 def test_client_review_flow(
-    live_server, client, submitter_key, run_worker
+    live_server, client, submitter_key, admin_headers, run_worker
 ):
     with ServiceClient(live_server, submitter_key) as svc:
         submitted = svc.submit_run(
@@ -100,9 +100,10 @@ def test_client_review_flow(
         )
         run_id = submitted["run_id"]
         svc.wait_for_run(run_id, poll_seconds=0.2, timeout=60.0)
-        item = svc.next_review_item(run_id, "ada")
+    with ServiceClient(live_server, admin_headers["X-Api-Key"]) as reviewer:
+        item = reviewer.next_review_item(run_id, "ada")
         assert "model" not in item
-        review = svc.submit_review(
+        review = reviewer.submit_review(
             run_id, "ada", item["task_id"], 4.0, "right"
         )
         assert review["agrees_with_judge"] is True

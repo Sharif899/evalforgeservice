@@ -12,16 +12,14 @@ certification, or accuracy that has not been measured.
 Core engine: versioned task suites (180 tasks), deterministic rubric
 plus LLM judge scoring, release gates, hardened safety layer, blind
 human review records, SQLite store with audit log, CLI, leaderboard,
-live baseline results from real model runs. Local test run during
-this audit: 71 passed before the analytics addition.
+live baseline results from real model runs. Final Core test count is recorded in the final review handoff.
 
 Hosted service: FastAPI API, API keys stored as hashes, admin and
 submitter roles, per key daily task caps, judge daily quota, queued
 worker with job records, BYOK model keys Fernet encrypted and wiped
 after the run, blind review and calibration endpoints, public
 leaderboard, audit endpoints. Live health on 30 December 2026:
-status ok, Postgres, worker running, judge enabled. Test count rerun
-30 December 2026 after the private run slice: 218 passed, 1 skipped.
+status ok, Postgres, worker running, judge enabled. Final review test count is recorded in FINAL_REVIEW.md and README.
 
 ## Relationship between the repositories
 
@@ -61,11 +59,10 @@ this slice was added to both repositories to keep parity.
 
 ## Blocking gaps before enterprise sale
 
-1. Tenant isolation, partly closed. Runs are now private by
-   default and owner scoped by API key, with public opt in. There
-   are still no user accounts, organisations, team workspaces, or
-   role based access beyond admin/submitter, which enterprise sale
-   still requires.
+1. Tenant isolation is implemented for beta: accounts,
+   organisations, RBAC, private runs by default, public opt in and
+   workspace daily caps. Enterprise identity, deletion, export and
+   member removal still block enterprise sale.
 2. Billing. No payment provider is integrated. Free tier rule: no
    card backed signup without explicit approval. A provider choice
    (and Nigeria payout route) must be approved before any billing
@@ -77,10 +74,10 @@ this slice was added to both repositories to keep parity.
    validation before being presented as verified. Open issue and
    draft PR 13 already track the Yoruba refusal tasks.
 5. Reliability. Single worker thread in the API process on a free
-   tier; no load test, no backup restore drill, no uptime claim.
-   Enterprise deployment needs a separate worker, managed Postgres
-   backups with a tested restore, and concurrency limits measured
-   under load.
+   tier. Local load and backup drills exist, but production Neon
+   restore, staging Postgres load and uptime are not proved.
+   Enterprise deployment needs separate worker capacity, tested
+   managed backups and measured concurrency limits.
 6. Licensing. Both repositories are MIT. Anyone may reuse the code,
    including commercially, with attribution. The business therefore
    sells hosted service, calibration expertise, custom suites,
@@ -96,9 +93,8 @@ this slice was added to both repositories to keep parity.
 Phase A, done in this slice: confidence reporting, comparison and
 regression, PDF reports, usage metering, honest pricing, headers.
 
-Phase B, partly done: private by default owner scoped runs.
-Next with owner approval: organisations, user authentication
-choice, role based access, audit log per organisation.
+Phase B, done for beta: accounts, organisations, RBAC, private
+runs, workspace caps and organisation audit.
 
 Phase C: billing provider approval, then subscriptions tied to the
 existing metering; team workspaces; customer admin.

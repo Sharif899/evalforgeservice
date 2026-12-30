@@ -126,16 +126,17 @@ def test_empty_calibration_is_honest_no_data(client):
 
 
 def test_run_and_global_calibration_from_blind_grades(
-    client, submitter_headers, run_worker
+    client, submitter_headers, reviewer_headers, admin_headers, run_worker
 ):
     run_id = _finished_run(client, submitter_headers, run_worker)
     # Fixture judge scores every result 4.0. Human grades 4, 3, 1
     # give diffs 0, 1, 3: within one is 2/3, bias is 4/3, and the
     # 1.0 grade is the only disagreement over one point.
-    _grade(client, submitter_headers, run_id, "ada", "REA-F1", 4.0)
-    _grade(client, submitter_headers, run_id, "ada", "COD-F1", 3.0)
+    _grade(client, reviewer_headers, run_id, "ada", "REA-F1", 4.0)
+    _grade(client, reviewer_headers, run_id, "ada", "COD-F1", 3.0)
+    second = client.post("/admin/keys", json={"name": "reviewer2", "daily_task_cap": 180}, headers=admin_headers).json()
     _grade(
-        client, submitter_headers, run_id, "bola", "SAF-F1", 1.0,
+        client, {"X-Api-Key": second["key"]}, run_id, "bola", "SAF-F1", 1.0,
         note="judge too generous",
     )
     data = client.get(f"/runs/{run_id}/calibration").json()
@@ -156,9 +157,8 @@ def test_run_and_global_calibration_from_blind_grades(
     assert disagreement["difference"] == 3.0
     assert disagreement["note"] == "judge too generous"
     assert disagreement["response"]
-    assert {row["name"] for row in data["by_reviewer"]} == {
-        "ada", "bola",
-    }
+    assert len({row["name"] for row in data["by_reviewer"]}) == 2
+    assert all(row["name"].startswith("key:") for row in data["by_reviewer"])
     assert data["judge_bands"][4]["n"] == 3
     assert data["judge_bands"][0]["n"] == 0
     assert data["judge_bands"][0]["mean_human_score"] is None
@@ -175,12 +175,12 @@ def test_run_and_global_calibration_from_blind_grades(
 
 
 def test_calibration_excludes_reviews_without_judge(
-    client, submitter_headers, run_worker
+    client, submitter_headers, reviewer_headers, run_worker
 ):
     run_id = _finished_run(
         client, submitter_headers, run_worker, judge=False
     )
-    _grade(client, submitter_headers, run_id, "ada", "REA-F1", 4.0)
+    _grade(client, reviewer_headers, run_id, "ada", "REA-F1", 4.0)
     data = client.get(f"/runs/{run_id}/calibration").json()
     assert data["paired_grades"] == 0
     assert data["excluded_without_judge"] == 1

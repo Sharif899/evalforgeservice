@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 import logging,time,uuid
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from . import __version__
 from .api import (
@@ -87,6 +88,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         started=time.monotonic(); request_id=uuid.uuid4().hex
+        length = request.headers.get("content-length")
+        if length and length.isdigit() and int(length) > 1_000_000:
+            return JSONResponse(status_code=413, content={"detail": "request body too large"})
         response = await call_next(request)
         log.info("http_request",extra={"event":"http_request","request_id":request_id,"method":request.method,"path":request.url.path,"status":response.status_code,"duration_ms":round((time.monotonic()-started)*1000,2)})
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -96,7 +100,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
         )
         response.headers.setdefault("X-Request-Id", request_id)
-        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        csp = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        if request.url.path in ("/docs", "/redoc"):
+            # FastAPI Swagger and ReDoc load their pinned UI assets
+            # from jsDelivr. Allow that one origin only on docs pages,
+            # otherwise the strict site CSP leaves the page blank.
+            csp = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https://fastapi.tiangolo.com; font-src 'self' data: https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        response.headers.setdefault("Content-Security-Policy", csp)
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 

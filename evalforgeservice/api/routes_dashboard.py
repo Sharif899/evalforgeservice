@@ -26,7 +26,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 <label>Email<input id="remail" type="email"></label><label>Password<input id="rpassword" type="password"></label>
 <button onclick="register()">Create workspace</button><p id="keyonce"></p></div></section>
 
-<section id="app" class="hidden">
+<section id="app" class="hidden"><p id="savedkey" class="card hidden"></p>
 <div class="grid"><div class="card"><h2>Workspace</h2><div id="orgs"></div></div>
 <div class="card"><h2>Usage today</h2><div id="usage"></div><p class="muted">Billing is not enabled. Paid pilots are arranged directly, no card is charged here.</p></div>
 <div class="card"><h2>API keys</h2><div id="keys"></div><input id="keyname" placeholder="Key name">
@@ -34,24 +34,24 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 
 <div class="card" style="margin-top:16px"><h2>Score history</h2><svg id="chart" role="img" aria-label="Mean score history chart"></svg></div>
 
-<div class="card" style="margin-top:16px"><h2>Evaluation history</h2><div id="runs"></div></div>
+<div class="card" style="margin-top:16px"><h2>Evaluation history</h2><div id="runs" style="overflow-x:auto"></div></div>
 
 <div class="grid" style="margin-top:16px"><div class="card"><h2>Compare runs</h2>
 <label>Base run<input id="base"></label><label>Candidate run<input id="candidate"></label>
-<button onclick="compare()">Compare</button><pre id="compareout"></pre></div>
+<button onclick="compare()">Compare</button><pre id="compareout" style="overflow:auto;max-width:100%"></pre></div>
 <div class="card"><h2>Team</h2><label>Member email<input id="memberemail"></label>
 <label>Role<select id="memberrole"><option>member</option><option>viewer</option><option>admin</option></select></label>
 <button onclick="addMember()">Send invitation</button><div id="members"></div></div><div class="card"><h2>Webhooks</h2><label>HTTPS endpoint<input id="webhookurl" placeholder="https://example.com/evalforge"></label><button onclick="makeWebhook()">Create webhook</button><p id="webhooksecret"></p><div id="webhooks"></div></div></div>
 <p><button class="ghost" onclick="logout()">Sign out</button> <a href="/docs">API documentation</a> · <a href="/pricing">Pricing</a></p>
 </section></main><script>
 let state=null;
-const $=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
  const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.detail||r.status); return d}
 async function login(){try{await api('/auth/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});load()}
 catch(e){$('authmsg').textContent=e.message}}
 async function register(){try{const d=await api('/auth/register',{method:'POST',body:JSON.stringify({email:$('remail').value,password:$('rpassword').value,display_name:$('name').value,org_name:$('org').value})});
-$('keyonce').innerHTML='Save your API key now: <code>'+d.api_key_once+'</code>';load()}catch(e){$('keyonce').textContent=e.message}}
+$('savedkey').classList.remove('hidden');$('savedkey').innerHTML='Save your API key now, it is shown once: <code>'+esc(d.api_key_once)+'</code> Verify your email before submitting runs.';load()}catch(e){$('keyonce').textContent=e.message}}
 async function requestReset(){try{const d=await api('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note}catch(e){$('authmsg').textContent=e.message}}
 async function resendVerify(){try{const d=await api('/auth/resend-verification',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note}catch(e){$('authmsg').textContent=e.message}}
 async function handleTokens(){const q=new URLSearchParams(location.search);
@@ -61,25 +61,25 @@ async function handleTokens(){const q=new URLSearchParams(location.search);
  history.replaceState({},'',location.pathname)}
 async function load(){try{state=await api('/dashboard/summary')}catch(e){return}
 $('auth').classList.add('hidden');$('app').classList.remove('hidden');
-$('orgs').innerHTML=`<p>${state.user.email} <span class="badge">${state.user.email_verified?'email verified':'email not verified'}</span></p>`+state.organizations.map(o=>`<p><b>${o.name}</b> <span class="badge">${o.role}</span><br><span class="muted">${o.plan} plan</span></p>`).join('');
-$('usage').innerHTML=state.usage.map(u=>`<p>${u.name}: ${u.tasks_submitted_today} of ${u.daily_task_cap} tasks, ${u.tasks_remaining_today} remaining</p>`).join('')||'No active key';
-const keys=await api('/keys/me');$('keys').innerHTML=keys.keys.map(k=>`<p>${k.name} <code>${k.key_prefix}…</code> ${k.is_active?'active':'revoked'} ${k.is_active?`<button class="ghost" onclick="revoke(${k.id})">Revoke</button>`:''}</p>`).join('');
-$('runs').innerHTML=state.runs.length?`<table><tr><th>Run</th><th>Model</th><th>Status</th><th>Gate</th><th>Reports</th></tr>${state.runs.map(r=>`<tr><td>${r.id}</td><td>${r.model}</td><td>${r.status}</td><td>${r.gate||''}</td><td><a href="/runs/${r.id}/report.json">JSON</a> <a href="/runs/${r.id}/report.pdf">PDF</a></td></tr>`).join('')}</table>`:'No runs yet. Submit through the API with your key.';
+$('orgs').innerHTML=`<p>${esc(state.user.email)} <span class="badge">${state.user.email_verified?'email verified':'email not verified'}</span></p>`+state.organizations.map(o=>`<p><b>${esc(o.name)}</b> <span class="badge">${esc(o.role)}</span><br><span class="muted">${esc(o.plan)} plan</span></p>`).join('');
+$('usage').innerHTML=state.usage.map(u=>`<p>${esc(u.name)}: ${esc(u.tasks_submitted_today)} of ${esc(u.daily_task_cap)} tasks, ${esc(u.tasks_remaining_today)} remaining</p>`).join('')||'No active key';
+const keys=await api('/keys/me');$('keys').innerHTML=keys.keys.map(k=>`<p>${esc(k.name)} <code>${esc(k.key_prefix)}…</code> ${k.is_active?'active':'revoked'} ${k.is_active?`<button class="ghost" onclick="revoke(${k.id})">Revoke</button>`:''}</p>`).join('');
+$('runs').innerHTML=state.runs.length?`<table><tr><th>Run</th><th>Model</th><th>Status</th><th>Gate</th><th>Reports</th></tr>${state.runs.map(r=>`<tr><td>${esc(r.id)}</td><td>${esc(r.model)}</td><td>${esc(r.status)}</td><td>${esc(r.gate||'')}</td><td><a href="/runs/${esc(r.id)}/report.json">JSON</a> <a href="/runs/${esc(r.id)}/report.pdf">PDF</a></td></tr>`).join('')}</table>`:'No runs yet. Submit through the API with your key.';
 draw(); members(); webhooks()}
 function draw(){const pts=state.history.filter(h=>h.mean_combined!==null);const svg=$('chart');
 if(!pts.length){svg.innerHTML='<text x="10" y="30">No scored runs yet</text>';return}
 const w=1000,h=170,max=4;const coords=pts.map((p,i)=>`${20+i*(w-40)/Math.max(1,pts.length-1)},${h-15-(p.mean_combined/max)*(h-35)}`).join(' ');
-svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=`<polyline fill="none" stroke="#0b7663" stroke-width="4" points="${coords}"/>`+pts.map((p,i)=>`<circle cx="${20+i*(w-40)/Math.max(1,pts.length-1)}" cy="${h-15-(p.mean_combined/max)*(h-35)}" r="5" fill="#f2b705"><title>${p.model} ${p.mean_combined}</title></circle>`).join('')}
+svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.innerHTML=`<polyline fill="none" stroke="#0b7663" stroke-width="4" points="${coords}"/>`+pts.map((p,i)=>`<circle cx="${20+i*(w-40)/Math.max(1,pts.length-1)}" cy="${h-15-(p.mean_combined/max)*(h-35)}" r="5" fill="#f2b705"><title>${esc(p.model)} ${esc(p.mean_combined)}</title></circle>`).join('')}
 async function makeKey(){const d=await api('/keys/me',{method:'POST',body:JSON.stringify({name:$('keyname').value||'api',org_id:state.organizations[0]?.id})});
-$('newkey').innerHTML='Save now: <code>'+d.api_key_once+'</code>';load()}
+$('newkey').innerHTML='Save now: <code>'+esc(d.api_key_once)+'</code>';load()}
 async function revoke(id){await api('/keys/me/'+id,{method:'DELETE'});load()}
 async function compare(){try{const d=await api(`/compare?base=${encodeURIComponent($('base').value)}&candidate=${encodeURIComponent($('candidate').value)}`);
 $('compareout').textContent=JSON.stringify(d,null,2)}catch(e){$('compareout').textContent=e.message}}
 async function members(){const org=state.organizations[0];if(!org)return;try{const d=await api(`/orgs/${org.id}/members`);
-$('members').innerHTML=d.members.map(m=>`<p>${m.email} <span class="badge">${m.role}</span></p>`).join('')}catch(e){}}
+$('members').innerHTML=d.members.map(m=>`<p>${esc(m.email)} <span class="badge">${esc(m.role)}</span></p>`).join('')}catch(e){}}
 async function addMember(){const org=state.organizations[0];try{const d=await api(`/orgs/${org.id}/invites`,{method:'POST',body:JSON.stringify({email:$('memberemail').value,role:$('memberrole').value})});alert(d.email_sent?'Invitation sent':'Invitation created, but email delivery is not configured on this deployment');members()}catch(e){alert(e.message)}}
-async function webhooks(){const org=state.organizations[0];if(!org)return;try{const d=await api(`/orgs/${org.id}/webhooks`);$('webhooks').innerHTML=d.webhooks.map(w=>`<p>${w.url}<br><span class="badge">${w.is_active?'active':'disabled'}</span> ${w.events.join(', ')}</p>`).join('')}catch(e){}}
-async function makeWebhook(){const org=state.organizations[0];try{const d=await api(`/orgs/${org.id}/webhooks`,{method:'POST',body:JSON.stringify({url:$('webhookurl').value,events:['run.finished','run.failed','run.interrupted']})});$('webhooksecret').innerHTML='Save secret now: <code>'+d.secret_once+'</code>';webhooks()}catch(e){alert(e.message)}}
+async function webhooks(){const org=state.organizations[0];if(!org)return;try{const d=await api(`/orgs/${org.id}/webhooks`);$('webhooks').innerHTML=d.webhooks.map(w=>`<p>${esc(w.url)}<br><span class="badge">${w.is_active?'active':'disabled'}</span> ${esc(w.events.join(', '))}</p>`).join('')}catch(e){}}
+async function makeWebhook(){const org=state.organizations[0];try{const d=await api(`/orgs/${org.id}/webhooks`,{method:'POST',body:JSON.stringify({url:$('webhookurl').value,events:['run.finished','run.failed','run.interrupted']})});$('webhooksecret').innerHTML='Save secret now: <code>'+esc(d.secret_once)+'</code>';webhooks()}catch(e){alert(e.message)}}
 async function logout(){await api('/auth/logout',{method:'POST'});location.reload()}
 handleTokens().then(load);
 </script></body></html>"""

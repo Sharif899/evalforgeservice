@@ -144,7 +144,7 @@ def test_cancel_by_owner_works(client, submitter_headers):
     assert again.status_code == 409
 
 
-def test_cancel_by_other_key_is_403(client, submitter_headers, admin_headers):
+def test_cancel_by_other_key_is_404(client, submitter_headers, admin_headers):
     run_id = _submit(
         client, submitter_headers, task_ids=["REA-F1"]
     ).json()["run_id"]
@@ -156,7 +156,7 @@ def test_cancel_by_other_key_is_403(client, submitter_headers, admin_headers):
     reply = client.post(
         f"/runs/{run_id}/cancel", headers={"X-Api-Key": other}
     )
-    assert reply.status_code == 403
+    assert reply.status_code == 404
 
 
 def test_cancel_by_admin_works(client, submitter_headers, admin_headers):

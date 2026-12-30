@@ -192,6 +192,13 @@ def submitter_headers(submitter_key):
 
 
 @pytest.fixture
+def reviewer_headers(client, admin_headers):
+    reply = client.post("/admin/keys", json={"name": "reviewer", "daily_task_cap": 180}, headers=admin_headers)
+    assert reply.status_code == 201, reply.text
+    return {"X-Api-Key": reply.json()["key"]}
+
+
+@pytest.fixture
 def fake_providers(monkeypatch):
     """Point the worker's provider lookups at the fake model."""
     from evalforgeservice.engine import providers

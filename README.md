@@ -24,10 +24,10 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 218 passed and 1 skipped, rerun 30 December 2026 |
+| Automated tests | 227 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 180 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 28 tasks, Nigerian Pidgin 27 tasks |
-| Python code | 10,568 lines across the service package and the test suite |
+| Python code | 11,079 lines across the service package and the test suite |
 | Live service | https://evalforgeservice.onrender.com |
 | Database | Neon free tier since 28 December 2026, named in `render.yaml` |
 | Paid services | None in the design |
@@ -128,9 +128,9 @@ Phase 3 numbers for the harness, kept as reference: Gemini 3.07 mean with 66.1 p
 
 ## How It Works
 
-1. The operator issues a submitter key through the admin endpoint. The plaintext key is shown once; only its hash is stored.
+1. Register, verify email, and save the API key shown once. Only its hash is stored. Operator issued keys remain available for pilots.
 2. The submitter posts a run naming the model, provider, their own model API key, and optionally suites, task ids, a run name and the configuration.
-3. The service checks the per key daily cap and the remaining judge quota before accepting. The submitter model key is Fernet encrypted into the run row.
+3. The service checks per key and per workspace daily caps and the remaining judge quota before accepting. The submitter model key is Fernet encrypted into the run row.
 4. The run and its job are stored. The worker claims the job atomically and evaluates tasks with bounded concurrency.
 5. Each answer gets a rubric score and, when the judge is enabled, a judge score. Results are stored as they land.
 6. When the run finishes, the gate verdict is computed from the stored results. It appears on the leaderboard only when the submitter opted in to a public run.
@@ -192,7 +192,7 @@ sequenceDiagram
 | HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
 | Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
 | Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
-| Tests | pytest 8.3.4 | 206 tests with one opt in live smoke test |
+| Tests | pytest 8.3.4 | 227 tests with one opt in live smoke test |
 | Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
 | Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
 
@@ -220,7 +220,7 @@ evalforgeservice/
   examples/                 leaderboard reader, run submission, blind review walkthrough
   scripts/                  run_worker, evalforgeservice_cli, submit_run, validate_tasks
   spaces/                   Hugging Face Spaces Docker fallback
-  tests/                    24 test modules plus shared fixtures
+  tests/                    28 test modules plus shared fixtures
   render.yaml               Render free tier deploy definition
   Dockerfile                one process image for API plus worker
   pyproject.toml            package metadata and pytest configuration
@@ -423,7 +423,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **218 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **227 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -443,13 +443,18 @@ Two minutes, no key needed:
 2. Open https://evalforgeservice.onrender.com/suites and confirm 180 tasks across nine suites.
 3. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including the thin data rules.
 4. Open https://evalforgeservice.onrender.com/docs and inspect the run submission schema.
-5. Clone the repository and run the test command above. Expect 218 passed and 1 skipped.
+5. Clone the repository and run the test command above. Expect 227 passed and 1 skipped.
 
 ## Roadmap
 
 - Grow the blind review pool past 30 paired grades per judge so calibration verdicts move from indicative to measured.
 - Add suites only as versioned task files with validation, never as silent edits to scored tasks.
 - Scale the standalone worker when run volume outgrows the in process worker, and keep every dependency on a free tier.
+
+## Final Review
+
+See `FINAL_REVIEW.md` for the 30 December 2026 production and
+commercial review, launch decision, security findings and limits.
 
 ## Limits
 

@@ -55,7 +55,7 @@ def test_admin_gate_history_lists_finished_runs(
     gates = client.get("/admin/gates", headers=admin_headers).json()["gates"]
     assert len(gates) == 1
     assert gates[0]["run_id"] == run_id
-    assert gates[0]["gate"] == "PASS"
+    assert gates[0]["gate"] == "FAIL"
     assert gates[0]["mean_combined"] == 4.0
     assert gates[0]["tasks"] == 2
 
