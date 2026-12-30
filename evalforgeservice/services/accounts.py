@@ -39,6 +39,25 @@ def rate_limit_auth(session,bucket,limit=10,window=900):
         return False
     session.add(AuthAttempt(bucket=bucket,created_at=now)); session.commit(); return True
 
+def auth_email_cooldown_active(session,purpose,email,window=120):
+    """True when this auth email was successfully sent moments ago.
+
+    Repeated reset or verification clicks (including an operator or
+    browser agent retrying because no confirmation was visible) must
+    not each mint a token, invalidate the previous link and send
+    another message. Only successful sends are recorded, so a failed
+    delivery can still be retried at once.
+    """
+    bucket=f"auth-mail:{purpose}:{email.strip().lower()}"
+    return session.query(AuthAttempt).filter(
+        AuthAttempt.bucket==bucket,
+        AuthAttempt.created_at>time.time()-window).first() is not None
+
+def record_auth_email_sent(session,purpose,email):
+    bucket=f"auth-mail:{purpose}:{email.strip().lower()}"
+    session.add(AuthAttempt(bucket=bucket,created_at=time.time()))
+    session.commit()
+
 def clear_login_attempts(session,email):
     session.query(AuthAttempt).filter_by(bucket=f"login:{email.strip().lower()}").delete()
     session.commit()
