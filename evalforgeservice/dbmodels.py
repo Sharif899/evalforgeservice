@@ -428,6 +428,34 @@ class WebhookDelivery(Base):
     delivered_at=Column(Float,nullable=True)
     def as_dict(self): return {"id":self.id,"endpoint_id":self.endpoint_id,"event":self.event,"payload":self.payload,"status":self.status,"attempts":self.attempts,"next_attempt_at":self.next_attempt_at,"last_status_code":self.last_status_code,"last_error":self.last_error,"created_at":self.created_at,"delivered_at":self.delivered_at}
 
+class BetaFeedback(Base):
+    """One beta feedback item. No prompts, keys or run content."""
+    __tablename__="beta_feedback"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    user_id=Column(Integer,ForeignKey("users.id"),nullable=True,index=True)
+    org_id=Column(Integer,ForeignKey("organizations.id"),nullable=True,index=True)
+    category=Column(String(30),nullable=False,index=True)
+    message=Column(Text,nullable=False)
+    page=Column(String(200),nullable=True)
+    run_id=Column(String(12),nullable=True,index=True)
+    rating=Column(Integer,nullable=True)
+    status=Column(String(20),nullable=False,default="new",index=True)
+    created_at=Column(Float,nullable=False,index=True)
+    def as_dict(self): return {"id":self.id,"user_id":self.user_id,"org_id":self.org_id,"category":self.category,"message":self.message,"page":self.page,"run_id":self.run_id,"rating":self.rating,"status":self.status,"created_at":self.created_at}
+
+class BetaInterest(Base):
+    """One beta interest application. Invite only, no auto invite."""
+    __tablename__="beta_interest"
+    id=Column(Integer,primary_key=True,autoincrement=True)
+    email=Column(String(320),nullable=False,unique=True,index=True)
+    name=Column(String(200),nullable=False)
+    role=Column(String(80),nullable=False)
+    organisation=Column(String(200),nullable=True)
+    use_case=Column(Text,nullable=False)
+    status=Column(String(20),nullable=False,default="new",index=True)
+    created_at=Column(Float,nullable=False,index=True)
+    def as_dict(self): return {"id":self.id,"email":self.email,"name":self.name,"role":self.role,"organisation":self.organisation,"use_case":self.use_case,"status":self.status,"created_at":self.created_at}
+
 __all__ = [
     "Base",
     "ApiKey",
@@ -437,7 +465,7 @@ __all__ = [
     "Review",
     "AuditEvent",
     "JudgeQuota",
-    "KeyUsage","User","Organization","Membership","UserSession","AuthAttempt","AuthToken","OrganizationInvite","WebhookEndpoint","WebhookDelivery","ROLES","ROLE_RANK",
+    "KeyUsage","User","Organization","Membership","UserSession","AuthAttempt","AuthToken","OrganizationInvite","WebhookEndpoint","WebhookDelivery","BetaFeedback","BetaInterest","ROLES","ROLE_RANK",
     "RUN_STATUSES",
     "JOB_STATUSES",
     "CONFIGS",

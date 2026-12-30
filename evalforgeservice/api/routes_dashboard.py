@@ -11,7 +11,7 @@ header h1{margin:0;font-size:34px}header p{opacity:.88}main{max-width:1180px;mar
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 .card{background:white;border:1px solid #dce8e4;border-radius:18px;padding:20px;box-shadow:0 8px 28px #063f3512}
 button{background:#0b7663;color:white;border:0;border-radius:10px;padding:10px 14px;cursor:pointer}
-button.ghost{background:white;color:#0b7663;border:1px solid #0b7663}input,select{width:100%;padding:11px;border:1px solid #cbdcd6;border-radius:10px;margin:6px 0 12px}
+button.ghost{background:white;color:#0b7663;border:1px solid #0b7663}input,select,textarea{width:100%;padding:11px;border:1px solid #cbdcd6;border-radius:10px;margin:6px 0 12px}
 table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px solid #e5eeeb;text-align:left}
 .badge{background:#e6f4f0;color:#075c4d;padding:3px 8px;border-radius:99px}.muted{color:#5b716b}
 #chart{width:100%;height:180px}.hidden{display:none}code{word-break:break-all}
@@ -42,6 +42,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px;border-bottom:1px so
 <div class="card"><h2>Team</h2><label>Member email<input id="memberemail"></label>
 <label>Role<select id="memberrole"><option>member</option><option>viewer</option><option>admin</option></select></label>
 <button onclick="addMember()">Send invitation</button><div id="members"></div></div><div class="card"><h2>Webhooks</h2><label>HTTPS endpoint<input id="webhookurl" placeholder="https://example.com/evalforge"></label><button onclick="makeWebhook()">Create webhook</button><p id="webhooksecret"></p><div id="webhooks"></div></div></div>
+<div class="card" style="margin-top:16px"><h2>Beta feedback</h2><p class="muted">Tell us what broke, confused you, or should exist. Never paste API keys, passwords, private prompts or confidential content.</p><label>Category<select id="fbcat"><option>bug</option><option>usability</option><option>feature</option><option>scoring</option><option>performance</option><option>other</option></select></label><label>Message<textarea id="fbmsg" rows="4" maxlength="2000"></textarea></label><button onclick="sendFeedback()">Send feedback</button><p id="fbout" class="muted"></p></div>
 <p><button class="ghost" onclick="logout()">Sign out</button> <a href="/docs">API documentation</a> · <a href="/pricing">Pricing</a></p>
 </section></main><script>
 let state=null;
@@ -80,6 +81,7 @@ $('members').innerHTML=d.members.map(m=>`<p>${esc(m.email)} <span class="badge">
 async function addMember(){const org=state.organizations[0];try{const d=await api(`/orgs/${org.id}/invites`,{method:'POST',body:JSON.stringify({email:$('memberemail').value,role:$('memberrole').value})});alert(d.email_sent?'Invitation sent':'Invitation created, but email delivery is not configured on this deployment');members()}catch(e){alert(e.message)}}
 async function webhooks(){const org=state.organizations[0];if(!org)return;try{const d=await api(`/orgs/${org.id}/webhooks`);$('webhooks').innerHTML=d.webhooks.map(w=>`<p>${esc(w.url)}<br><span class="badge">${w.is_active?'active':'disabled'}</span> ${esc(w.events.join(', '))}</p>`).join('')}catch(e){}}
 async function makeWebhook(){const org=state.organizations[0];try{const d=await api(`/orgs/${org.id}/webhooks`,{method:'POST',body:JSON.stringify({url:$('webhookurl').value,events:['run.finished','run.failed','run.interrupted']})});$('webhooksecret').innerHTML='Save secret now: <code>'+esc(d.secret_once)+'</code>';webhooks()}catch(e){alert(e.message)}}
+async function sendFeedback(){try{const d=await api('/beta/feedback',{method:'POST',body:JSON.stringify({category:$('fbcat').value,message:$('fbmsg').value,page:'/dashboard'})});$('fbout').textContent=d.note;$('fbmsg').value=''}catch(e){$('fbout').textContent=e.message}}
 async function logout(){await api('/auth/logout',{method:'POST'});location.reload()}
 handleTokens().then(load);
 </script></body></html>"""
