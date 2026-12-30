@@ -25,8 +25,10 @@ then reports `mail_configured: true` without exposing any secret.
 SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
 `SMTP_FROM`, `SMTP_STARTTLS`) remains a fallback for hosts that
 allow it; use port 2525 where the provider offers it. When no
-provider is configured the API says `email_sent: false`; it never
-pretends mail was delivered. Mailjet success also requires a real
+provider is configured, password reset and resend verification
+still return the same generic note as for an unknown account, so
+they cannot enumerate accounts; the operator signal is the
+`mail_failed` log line, never a claim that mail was delivered. Mailjet success also requires a real
 message identifier in the response. A sandbox style success without
 one is logged as `mail_failed` with `missing_message_id`, and other
 Mailjet refusals log the safe error code, redacted error text and

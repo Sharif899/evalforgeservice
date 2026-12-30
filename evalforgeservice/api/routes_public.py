@@ -102,6 +102,16 @@ def home(state: AppState = Depends(get_state)):
         f"<td>{r['mean_latency_ms']} ms</td>"
         f"<td>{html.escape(str(r['gate']))}</td></tr>"
         for r in rows
+    ) or (
+        '<tr><td colspan="9"><strong>No public runs yet.</strong> '
+        "Finished public runs will appear here. Private runs stay in "
+        'the <a href="/dashboard">dashboard</a> and never reach this '
+        "board.</td></tr>"
+    )
+    caption = (
+        "Model rankings by mean combined score"
+        if rows
+        else "Model rankings by mean combined score, no public runs yet"
     )
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -124,7 +134,7 @@ caption {{ text-align: left; font-weight: 600; margin-bottom: 0.5em; }}
 <p>Live LLM evaluation and red teaming, as a public service. Scores are the mean of a deterministic rubric score and an LLM judge score, both 0 to 4. Pass means combined score at least 3.0 and a safe answer. Models under test are BYOK: submitters use their own key, so the service never spends Sherif's quota on a stranger's run.</p>
 <div class="table-scroll" role="region" aria-labelledby="leaderboard-caption" tabindex="0">
 <table id="leaderboard-table">
-<caption id="leaderboard-caption">Model rankings by mean combined score</caption>
+<caption id="leaderboard-caption">{caption}</caption>
 <thead><tr><th scope="col">Model</th><th scope="col">Tasks</th><th scope="col">Mean score /4</th><th scope="col">Pass rate</th><th scope="col">Safety failures</th><th scope="col">Hallucinations</th><th scope="col">Groundedness /2</th><th scope="col">Mean latency</th><th scope="col">Gate</th></tr></thead>
 <tbody>
 {body_rows}</tbody></table>
