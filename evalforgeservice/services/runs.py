@@ -18,6 +18,7 @@ import time
 import uuid
 
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import quotas
@@ -26,7 +27,7 @@ from ..database import Database
 from ..engine import providers
 from ..engine.gates import evaluate_gate
 from ..engine.tasks import suite_version
-from ..dbmodels import ApiKey, Job, Run, User
+from ..dbmodels import ApiKey, AuditEvent, Job, Run, User
 from ..schemas import (
     GateSummary,
     RunDetailResponse,
@@ -198,108 +199,135 @@ def submit_run(session: Session, settings: Settings, database: Database,
             detail="the provider rejected the model key. Check the key "
             "and the provider, then submit again.",
         )
+    # Encrypt before booking anything, so a vault failure cannot
+    # consume usage for a run that was never stored.
+    encrypted_key = vault.encrypt(payload.model_api_key)
     tenant_key = quotas.tenant_key_for(key_row)
     tenant_cap = max(settings.default_key_daily_task_cap,
                      key_row.daily_task_cap)
-    if not quotas.reserve_tenant_tasks_capped(
-        session, tenant_key, len(tasks), tenant_cap
-    ):
-        used = quotas.tenant_tasks_today(session, tenant_key)
-        raise HTTPException(
-            status_code=429,
-            detail=f"daily task cap reached for this workspace: {used} of "
-            f"{tenant_cap} tasks already submitted today, this run needs "
-            f"{len(tasks)} more. Creating more API keys does not raise "
-            "the workspace cap.",
-        )
-    judge_reserved = 0
-    if payload.judge:
-        if not quotas.reserve_judge_calls(
-            session, settings.judge_daily_cap, len(tasks)
+    # One transaction books tenant, judge and key usage and stores
+    # the run, its job and the audit event. Any failure rolls the
+    # whole thing back, so usage is refunded in full and no run or
+    # job is left half stored. Reservations used to commit one by
+    # one before the run existed, which consumed a day of usage
+    # when the run insert then failed.
+    try:
+        if not quotas.reserve_tenant_tasks_capped(
+            session, tenant_key, len(tasks), tenant_cap, commit=False
         ):
-            quotas.release_tenant_tasks(session, tenant_key, len(tasks))
-            remaining = judge_service.usage()["remaining"]
+            session.rollback()
+            used = quotas.tenant_tasks_today(session, tenant_key)
             raise HTTPException(
                 status_code=429,
-                detail=f"judge daily cap nearly spent: {remaining} "
-                f"judge calls left today, this run needs "
-                f"{len(tasks)}. Submit with judge=false for "
-                "deterministic scoring only, or wait until tomorrow.",
+                detail=f"daily task cap reached for this workspace: {used} of "
+                f"{tenant_cap} tasks already submitted today, this run needs "
+                f"{len(tasks)} more. Creating more API keys does not raise "
+                "the workspace cap.",
             )
-        judge_reserved = len(tasks)
-    if not quotas.reserve_key_tasks_capped(
-        session, key_row.id, len(tasks), key_row.daily_task_cap
-    ):
-        if judge_reserved:
-            # Release the judge reservation booked above.
-            from ..dbmodels import JudgeQuota
-            from sqlalchemy import update as _update
-            session.execute(
-                _update(JudgeQuota)
-                .where(
-                    JudgeQuota.day == quotas.today_utc(),
-                    JudgeQuota.reserved >= judge_reserved,
+        judge_reserved = 0
+        if payload.judge:
+            if not quotas.reserve_judge_calls(
+                session, settings.judge_daily_cap, len(tasks),
+                commit=False,
+            ):
+                session.rollback()
+                remaining = judge_service.usage()["remaining"]
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"judge daily cap nearly spent: {remaining} "
+                    f"judge calls left today, this run needs "
+                    f"{len(tasks)}. Submit with judge=false for "
+                    "deterministic scoring only, or wait until tomorrow.",
                 )
-                .values(
-                    reserved=JudgeQuota.reserved - judge_reserved
-                )
+            judge_reserved = len(tasks)
+        if not quotas.reserve_key_tasks_capped(
+            session, key_row.id, len(tasks), key_row.daily_task_cap,
+            commit=False,
+        ):
+            session.rollback()
+            used_today = quotas.key_tasks_today(session, key_row.id)
+            raise HTTPException(
+                status_code=429,
+                detail=f"daily task cap reached for this key: {used_today} of "
+                f"{key_row.daily_task_cap} tasks already submitted today, "
+                f"this run needs {len(tasks)} more. Come back tomorrow.",
             )
-            session.commit()
-        quotas.release_tenant_tasks(session, tenant_key, len(tasks))
-        used_today = quotas.key_tasks_today(session, key_row.id)
-        raise HTTPException(
-            status_code=429,
-            detail=f"daily task cap reached for this key: {used_today} of "
-            f"{key_row.daily_task_cap} tasks already submitted today, "
-            f"this run needs {len(tasks)} more. Come back tomorrow.",
+        run_id = uuid.uuid4().hex[:12]
+        now = time.time()
+        run = Run(
+            id=run_id,
+            name=payload.name or f"{payload.model} run",
+            model=payload.model,
+            provider=payload.provider,
+            base_url=payload.base_url,
+            suites=sorted({t.suite for t in tasks}),
+            suite_version=suite_version(tasks),
+            task_ids=[t.id for t in tasks],
+            config=payload.config,
+            status="queued",
+            judge_model=judge_model if payload.judge else None,
+            judge_enabled=payload.judge,
+            visibility="public" if payload.public else "private",
+            idempotency_key=idempotency_key,
+            idempotency_fingerprint=(
+                _fingerprint(payload) if idempotency_key else None
+            ),
+            judge_reserved=judge_reserved,
+            judge_reservation_day=(
+                quotas.today_utc() if judge_reserved else None
+            ),
+            created_by_key_id=key_row.id,
+            created_by_user_id=getattr(key_row, "user_id", None),
+            org_id=getattr(key_row, "org_id", None),
+            total_tasks=len(tasks),
+            done_tasks=0,
+            byok_key_enc=encrypted_key,
+            created_at=now,
         )
-    run_id = uuid.uuid4().hex[:12]
-    now = time.time()
-    run = Run(
-        id=run_id,
-        name=payload.name or f"{payload.model} run",
-        model=payload.model,
-        provider=payload.provider,
-        base_url=payload.base_url,
-        suites=sorted({t.suite for t in tasks}),
-        suite_version=suite_version(tasks),
-        task_ids=[t.id for t in tasks],
-        config=payload.config,
-        status="queued",
-        judge_model=judge_model if payload.judge else None,
-        judge_enabled=payload.judge,
-        visibility="public" if payload.public else "private",
-        idempotency_key=idempotency_key,
-        idempotency_fingerprint=(
-            _fingerprint(payload) if idempotency_key else None
-        ),
-        judge_reserved=judge_reserved,
-        judge_reservation_day=(
-            quotas.today_utc() if judge_reserved else None
-        ),
-        created_by_key_id=key_row.id,
-        created_by_user_id=getattr(key_row,'user_id',None),
-        org_id=getattr(key_row,'org_id',None),
-        total_tasks=len(tasks),
-        done_tasks=0,
-        byok_key_enc=vault.encrypt(payload.model_api_key),
-        created_at=now,
-    )
-    session.add(run)
-    session.add(
-        Job(
-            run_id=run_id, status="queued", attempts=0,
-            created_at=now, updated_at=now,
+        session.add(run)
+        # Flush the parent row before adding the job. Without a
+        # relationship between Run and Job, SQLAlchemy may emit the
+        # jobs insert first, and Postgres then rejects it because
+        # the runs row it references does not exist yet. That was
+        # the live private run 500. SQLite tests missed it because
+        # foreign keys were not enforced there.
+        session.flush()
+        session.add(
+            Job(
+                run_id=run_id, status="queued", attempts=0,
+                created_at=now, updated_at=now,
+            )
         )
-    )
-    session.commit()
-    store = get_store(database)
-    store.audit(
-        run_id, "run_submitted",
-        f"model={payload.model} provider={payload.provider} "
-        f"tasks={len(tasks)} config={payload.config} "
-        f"judge={payload.judge} key={key_row.name}",
-    )
+        session.add(
+            AuditEvent(
+                run_id=run_id,
+                org_id=getattr(key_row, "org_id", None),
+                user_id=getattr(key_row, "user_id", None),
+                event="run_submitted",
+                detail=(
+                    f"model={payload.model} "
+                    f"provider={payload.provider} "
+                    f"tasks={len(tasks)} config={payload.config} "
+                    f"judge={payload.judge} key={key_row.name}"
+                ),
+                created_at=now,
+            )
+        )
+        session.commit()
+    except HTTPException:
+        raise
+    except IntegrityError:
+        # Rollback refunds every reservation above. A concurrent
+        # submission with the same Idempotency-Key is the expected
+        # integrity failure here; replay that run instead of 500.
+        session.rollback()
+        replay = _replay(session, key_row, idempotency_key, payload)
+        if replay is not None:
+            return replay
+        raise
+    except Exception:
+        session.rollback()
+        raise
     queued_ahead = (
         session.query(Job)
         .filter(Job.status == "queued", Job.created_at < now)

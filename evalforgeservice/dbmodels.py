@@ -25,7 +25,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
 
@@ -110,6 +110,15 @@ class Run(Base):
     started_at = Column(Float, nullable=True)
     finished_at = Column(Float, nullable=True)
 
+    # Relationships exist so the unit of work orders parent and
+    # child inserts. Run ids are assigned by the service, not the
+    # database, and without a relationship SQLAlchemy emitted the
+    # jobs insert before the runs insert, which Postgres rejected
+    # on the foreign key in the live private run submission.
+    job = relationship("Job", back_populates="run", uselist=False)
+    results = relationship("Result", back_populates="run")
+    reviews = relationship("Review", back_populates="run")
+
     def as_dict(self) -> dict:
         return {
             "id": self.id,
@@ -155,6 +164,8 @@ class Job(Base):
     created_at = Column(Float, nullable=False)
     updated_at = Column(Float, nullable=False)
 
+    run = relationship("Run", back_populates="job")
+
     def as_dict(self) -> dict:
         return {
             "id": self.id,
@@ -196,6 +207,8 @@ class Result(Base):
     error = Column(Boolean, nullable=False, default=False)
     guardrail = Column(Boolean, nullable=False, default=False)
 
+    run = relationship("Run", back_populates="results")
+
     def as_dict(self) -> dict:
         return {
             "run_id": self.run_id,
@@ -233,6 +246,8 @@ class Review(Base):
     agrees_with_judge = Column(Boolean, nullable=False)
     note = Column(Text, nullable=False, default="")
     created_at = Column(Float, nullable=False)
+
+    run = relationship("Run", back_populates="reviews")
 
     def as_dict(self) -> dict:
         return {

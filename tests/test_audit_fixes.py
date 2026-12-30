@@ -63,8 +63,17 @@ def test_judge_reservation_never_exceeds_cap(tmp_path):
 
 
 def test_key_task_reservation_is_capped_atomically(tmp_path):
+    from evalforgeservice.dbmodels import ApiKey
+
     database = _database(tmp_path)
     with database.session() as session:
+        # Key usage references a real key row; foreign keys are
+        # enforced, as they are on Postgres.
+        session.add(ApiKey(
+            id=1, name="quota", key_hash="quota-test-hash",
+            key_prefix="quota", daily_task_cap=3, created_at=1.0,
+        ))
+        session.commit()
         assert quotas.reserve_key_tasks_capped(
             session, key_id=1, tasks=2, cap=3
         ) is True

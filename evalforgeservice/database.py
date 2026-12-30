@@ -18,6 +18,7 @@ from sqlalchemy import (
     Table,
     UniqueConstraint,
     create_engine,
+    event,
     inspect,
     select,
     text,
@@ -30,9 +31,22 @@ from .config import Settings
 def make_engine(database_url: str):
     """Build an engine for a SQLite or Postgres URL."""
     if database_url.startswith("sqlite"):
-        return create_engine(
+        engine = create_engine(
             database_url, connect_args={"check_same_thread": False}
         )
+
+        @event.listens_for(engine, "connect")
+        def _enforce_foreign_keys(dbapi_connection, _record):
+            # SQLite leaves foreign keys off per connection unless
+            # asked. Postgres always enforces them, so without this
+            # a flush ordering bug passes every local test and then
+            # fails live, which is how the private run jobs insert
+            # reached production.
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+
+        return engine
     # Render and other hosts hand out postgres:// URLs. SQLAlchemy
     # reads a bare postgres scheme as psycopg2, which is not
     # installed here. Point it at the psycopg v3 driver that

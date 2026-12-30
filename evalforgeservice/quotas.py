@@ -46,13 +46,24 @@ def judge_can_spend(session: Session, cap: int, needed: int = 1) -> bool:
     return judge_usage(session, cap)["remaining"] >= needed
 
 
+def _insert_if_missing(session: Session, row) -> None:
+    """Insert a quota row inside a savepoint.
+
+    A concurrent creator can win the race. The savepoint rolls back
+    only this insert, never reservations already made in the caller's
+    transaction, on SQLite and Postgres alike.
+    """
+    try:
+        with session.begin_nested():
+            session.add(row)
+            session.flush()
+    except IntegrityError:
+        pass
+
+
 def _ensure_judge_row(session: Session, day: str, cap: int) -> None:
     if session.get(JudgeQuota, day) is None:
-        session.add(JudgeQuota(day=day, calls=0, cap=cap))
-        try:
-            session.commit()
-        except IntegrityError:
-            session.rollback()
+        _insert_if_missing(session, JudgeQuota(day=day, calls=0, cap=cap))
 
 
 def reserve_judge_call(session: Session, cap: int) -> bool:
@@ -116,17 +127,14 @@ def reserve_key_tasks(session: Session, key_id: int, tasks: int) -> int:
 def _ensure_key_usage_row(session: Session, key_id: int,
                           day: str) -> None:
     if session.get(KeyUsage, (key_id, day)) is None:
-        session.add(
-            KeyUsage(key_id=key_id, day=day, tasks_submitted=0)
+        _insert_if_missing(
+            session,
+            KeyUsage(key_id=key_id, day=day, tasks_submitted=0),
         )
-        try:
-            session.commit()
-        except IntegrityError:
-            session.rollback()
 
 
 def reserve_key_tasks_capped(session: Session, key_id: int, tasks: int,
-                             cap: int) -> bool:
+                             cap: int, *, commit: bool = True) -> bool:
     """Book tasks only if they fit under the key's daily cap.
 
     The conditional UPDATE is the enforcement: concurrent submissions
@@ -145,11 +153,35 @@ def reserve_key_tasks_capped(session: Session, key_id: int, tasks: int,
         )
         .values(tasks_submitted=KeyUsage.tasks_submitted + tasks)
     )
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return result.rowcount == 1
 
 
-def reserve_judge_calls(session: Session, cap: int, needed: int) -> bool:
+def release_key_tasks(session: Session, key_id: int, tasks: int,
+                      *, commit: bool = True) -> None:
+    """Refund tasks booked against a key, never below zero."""
+    if tasks <= 0:
+        return
+    session.execute(
+        update(KeyUsage)
+        .where(
+            KeyUsage.key_id == key_id,
+            KeyUsage.day == today_utc(),
+            KeyUsage.tasks_submitted >= tasks,
+        )
+        .values(tasks_submitted=KeyUsage.tasks_submitted - tasks)
+    )
+    if commit:
+        session.commit()
+    else:
+        session.flush()
+
+
+def reserve_judge_calls(session: Session, cap: int, needed: int,
+                        *, commit: bool = True) -> bool:
     """Reserve a whole run of judge calls atomically at submission.
 
     Without this, two queued runs could each pass a remaining check
@@ -169,8 +201,30 @@ def reserve_judge_calls(session: Session, cap: int, needed: int) -> bool:
         )
         .values(reserved=JudgeQuota.reserved + needed, cap=cap)
     )
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return result.rowcount == 1
+
+
+def release_judge_calls(session: Session, needed: int,
+                        *, commit: bool = True) -> None:
+    """Refund judge calls reserved today, never below zero."""
+    if needed <= 0:
+        return
+    session.execute(
+        update(JudgeQuota)
+        .where(
+            JudgeQuota.day == today_utc(),
+            JudgeQuota.reserved >= needed,
+        )
+        .values(reserved=JudgeQuota.reserved - needed)
+    )
+    if commit:
+        session.commit()
+    else:
+        session.flush()
 
 
 def consume_judge_reservation(session: Session, run_id: str) -> bool:
@@ -237,16 +291,16 @@ def tenant_tasks_today(session: Session, tenant_key: str) -> int:
 
 
 def reserve_tenant_tasks_capped(session: Session, tenant_key: str,
-                                tasks: int, cap: int) -> bool:
+                                tasks: int, cap: int,
+                                *, commit: bool = True) -> bool:
     """Atomically book aggregate tenant tasks, or book nothing."""
     day = today_utc()
     if session.get(TenantUsage, (tenant_key, day)) is None:
-        session.add(TenantUsage(tenant_key=tenant_key, day=day,
-                                tasks_submitted=0))
-        try:
-            session.commit()
-        except IntegrityError:
-            session.rollback()
+        _insert_if_missing(
+            session,
+            TenantUsage(tenant_key=tenant_key, day=day,
+                        tasks_submitted=0),
+        )
     result = session.execute(
         update(TenantUsage)
         .where(
@@ -256,12 +310,17 @@ def reserve_tenant_tasks_capped(session: Session, tenant_key: str,
         )
         .values(tasks_submitted=TenantUsage.tasks_submitted + tasks)
     )
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
     return result.rowcount == 1
 
 
 def release_tenant_tasks(session: Session, tenant_key: str,
-                         tasks: int) -> None:
+                         tasks: int, *, commit: bool = True) -> None:
+    if tasks <= 0:
+        return
     session.execute(
         update(TenantUsage)
         .where(
@@ -271,4 +330,7 @@ def release_tenant_tasks(session: Session, tenant_key: str,
         )
         .values(tasks_submitted=TenantUsage.tasks_submitted - tasks)
     )
-    session.commit()
+    if commit:
+        session.commit()
+    else:
+        session.flush()
