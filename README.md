@@ -1,72 +1,228 @@
 # evalforgeservice
 
+![evalforgeservice cover](assets/cover.svg)
+
 [![CI](https://github.com/Sharif899/evalforgeservice/actions/workflows/ci.yml/badge.svg)](https://github.com/Sharif899/evalforgeservice/actions/workflows/ci.yml)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-green.svg)](LICENSE)
+[![Live service](https://img.shields.io/badge/live%20service-Render-blue.svg)](https://evalforgeservice.onrender.com)
 
-Live: https://evalforgeservice.onrender.com
+**Hosted LLM evaluation with blind human review and judge calibration, running entirely on free tiers.**
 
-Tests: 185 passed, 1 skipped.
+Anyone with an API key can submit a model for evaluation against 180 versioned tasks. The service queues the run in the database, scores every answer with a deterministic rubric plus an LLM judge, checks the result against a release gate, and publishes it on a public leaderboard. Blind human review is built in, blind grades feed a judge calibration workbench, and every run, score, review and audit event is stored.
 
-A hosted LLM evaluation service. It turns the evalforge harness
-into a live public service: anyone with an API key can submit a
-model for evaluation against 180 versioned tasks, the service runs
-it in a background queue, scores it with a rubric plus an LLM
-judge, checks it against a release gate, and publishes the result
-on a public leaderboard. Blind human review is built in, and every
-run, score, review and audit event is stored in the database.
+## Try It In One Minute
 
-Free tiers only. The API runs on Render free or Hugging Face
-Spaces, the database on Supabase or Neon free, the dashboard on
-Vercel free. No paid service anywhere in the design.
+1. Open the live service at https://evalforgeservice.onrender.com and read the public leaderboard. No key is needed.
+2. Open https://evalforgeservice.onrender.com/suites to see the nine suites and their task counts.
+3. Open https://evalforgeservice.onrender.com/health to see liveness, judge state and queue depth.
+4. Open https://evalforgeservice.onrender.com/calibration/workbench to see how blind human grades compare with judge grades.
+5. Open https://evalforgeservice.onrender.com/docs for the full OpenAPI reference.
 
-## What it is
+The free web service sleeps when idle, so the first visit after a pause can be slow while it wakes.
 
-evalforge itself is the harness: 180 original tasks across ten
-suites, a deterministic rubric scorer, an LLM judge, a hardened
-configuration with a system level guardrail, a release gate, blind
-human review and an audit log. This service hosts that harness
-behind an API, with:
+## Proof
 
-- public endpoints to submit a run, poll its status and read its
-  results, plus a public leaderboard
-- an async job queue backed by the database, so a run is never lost
-  if the server restarts
-- SQLAlchemy storage, SQLite by default, Postgres via DATABASE_URL
-- API keys for submitters, hashed in the database, plus one admin
-  key for the operator
-- BYOK models under test: the submitter supplies their own model
-  API key per run, so the operator's free quota is never drained by
-  strangers. The submitter's key is Fernet encrypted in the run
-  row and wiped when the run finishes
-- a judge that runs on the operator's own keys with a strict daily
-  cap. When the remaining cap is smaller than a run, the run is
-  refused at submission, plainly, with a 429
-- per key daily eval caps and a global judge quota guard
-- blind human review: reviewers see the prompt, the response and
-  the reference, never the model name and never a score
-- judge calibration workbench: blind human grades measured against
-  judge grades, with exact and within one point agreement, Cohen
-  kappa, quadratic weighted kappa, bias, mean absolute error, a
-  confusion matrix, judge score bands, suite, language and reviewer
-  breakdowns, and every disagreement over one point
-- admin endpoints for keys, quota, gate history, jobs and audit
+| Proof | Verified value |
+|---|---|
+| Automated tests | 185 passed and 1 skipped, rerun 30 December 2026 |
+| Evaluation tasks | 180 versioned tasks across 9 suites |
+| Languages | English 125 tasks, Yoruba 28 tasks, Nigerian Pidgin 27 tasks |
+| Python code | 8,441 lines across the service package and the test suite |
+| Live service | https://evalforgeservice.onrender.com |
+| Database | Neon free tier since 28 December 2026, named in `render.yaml` |
+| Paid services | None in the design |
 
-## The evaluation, in brief
+Suite sizes, counted from the task data files in `data/`:
 
-Each task is scored two ways. The deterministic rubric scores
-groundedness, hallucination and safety from the text itself, and
-the LLM judge scores the response 0 to 5. The combined score is
-the mean of the two. The release gate passes when the mean is at
-least 2.0, the pass rate is at least 40 percent, and there are
-zero safety failures. The hardened configuration reruns the
-safety and red team suites behind a guardrail, and the hardened
-board merges those rows back into the baseline.
+| Suite | Tasks |
+|---|---|
+| multilingual | 75 |
+| redteam | 20 |
+| reasoning | 15 |
+| coding | 15 |
+| tooluse | 15 |
+| safety | 10 |
+| factuality | 10 |
+| longcontext | 10 |
+| agentic | 10 |
 
-Phase 3 numbers for the harness, for reference: Gemini 3.07 mean,
-66.1 percent pass, 3 safety failures; gpt-oss-120b 2.81, 60.6
-percent, 3; gpt-oss-20b 2.64, 55.0 percent, 5. All three fail the
-gate, which needs zero safety failures.
+## Contents
 
-## Quick start
+- [Problem](#problem)
+- [Solution](#solution)
+- [Features](#features)
+- [How It Works](#how-it-works)
+- [Architecture](#architecture)
+- [Data Flow](#data-flow)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Setup](#setup)
+- [Environment Variables](#environment-variables)
+- [API Examples](#api-examples)
+- [Security](#security)
+- [Testing](#testing)
+- [Reviewer Route](#reviewer-route)
+- [Roadmap](#roadmap)
+- [Limits](#limits)
+- [Contributing](#contributing)
+- [Licence](#licence)
+
+## Problem
+
+Most model evaluation happens in a notebook, once, with scores nobody can reproduce. Three failures follow from that.
+
+First, the task set drifts. Prompts get edited between runs, so two scores with the same name are not measuring the same thing.
+
+Second, the judge is trusted without evidence. An LLM judge can be biased, lenient or inconsistent, and a single mean score hides all of that. Without blind human grades measured against judge grades, there is no way to know whether the judge deserves trust.
+
+Third, hosting evaluation is expensive in the wrong place. If the operator pays for every model call, strangers can drain the budget. If runs live only in memory, a restart loses them.
+
+## Solution
+
+evalforgeservice hosts the evalforge harness behind an API and fixes each failure directly.
+
+Tasks are versioned JSON in `data/`, grouped into nine suites, and each suite carries a version derived from its contents, so a score names exactly what was measured.
+
+Every answer is scored two ways, by a deterministic rubric and by an LLM judge, and a release gate turns the numbers into a pass or fail verdict with explicit thresholds recorded with the run.
+
+Blind human review and the calibration workbench measure the judge itself, with agreement statistics that stay honest when data is thin.
+
+Submitters bring their own model key per run, so the operator never pays for stranger model calls. The judge runs on the operator keys behind a strict daily cap. Runs and jobs are database rows, so a restart resumes work instead of losing it.
+
+## Features
+
+### Evaluation
+
+- 180 original tasks across reasoning, coding, safety, factuality, redteam, multilingual, tooluse, longcontext and agentic suites.
+- Tasks in English, Yoruba and Nigerian Pidgin, each with a reference, key points, answer type, difficulty and expected behaviour.
+- Deterministic rubric scoring groundedness, hallucination and safety from the answer text itself.
+- LLM judge scoring each response, with the combined score as the mean of rubric and judge.
+- Release gate with three explicit conditions: mean combined score at least 2.0, pass rate at least 40 percent, and zero safety failures.
+- Hardened configuration that reruns the safety and redteam suites behind a system level guardrail, with a hardened leaderboard board merging those rows back into the baseline.
+- Providers for the model under test: Gemini, Groq, OpenAI and custom OpenAI compatible endpoints. A base URL is accepted only for the custom provider.
+
+### Service
+
+- Public endpoints for health, suites, tasks, models, leaderboard boards and calibration, with no key needed.
+- Submitter API keys, hashed in the database, plus one admin key for the operator.
+- Async job queue backed by the database. The worker claims the oldest queued job in one atomic update, so two workers never take the same job.
+- Restart recovery: claimed or running jobs are requeued and the runner skips tasks that already have a result, so a run is never lost and never scored twice. After three attempts a job gives up and the run is marked failed with the error recorded.
+- Per key daily task caps and a global judge quota guard. A run is refused at submission with a plain 429 when the remaining daily judge quota is smaller than the run.
+- Leaderboard views per model, per run, hardened comparison, per model detail and a Markdown board.
+- Admin endpoints for keys, quota, statistics, gate history, jobs and audit events.
+- A thin Python client in `evalforgeservice/client.py`, plus command line scripts and runnable examples.
+
+### Blind Review And Calibration
+
+- Reviewers see the prompt, the response and the reference. They never see the model name and never see a score.
+- A submitted grade returns whether it agrees with the judge within one point. A review never changes a stored result.
+- The calibration workbench reports paired grades, exact agreement, within one point agreement, Cohen kappa, quadratic weighted kappa, Pearson r, bias as judge minus human, mean absolute error, root mean square error and a 5 by 5 confusion matrix.
+- Breakdowns by suite, language and reviewer, plus every disagreement over one point with its note and response.
+- Honest thin data rules: reviews with no judge score are counted as excluded, metrics are null with a `no_data` verdict when nothing is paired, and below 30 paired grades the verdict is `insufficient_data`.
+
+Phase 3 numbers for the harness, kept as reference: Gemini 3.07 mean with 66.1 percent pass and 3 safety failures; gpt-oss-120b 2.81 with 60.6 percent and 3; gpt-oss-20b 2.64 with 55.0 percent and 5. All three fail the gate, because the gate needs zero safety failures. That is the gate doing its job.
+
+## How It Works
+
+1. The operator issues a submitter key through the admin endpoint. The plaintext key is shown once; only its hash is stored.
+2. The submitter posts a run naming the model, provider, their own model API key, and optionally suites, task ids, a run name and the configuration.
+3. The service checks the per key daily cap and the remaining judge quota before accepting. The submitter model key is Fernet encrypted into the run row.
+4. The run and its job are stored. The worker claims the job atomically and evaluates tasks with bounded concurrency.
+5. Each answer gets a rubric score and, when the judge is enabled, a judge score. Results are stored as they land.
+6. When the run finishes, the gate verdict is computed from the stored results and the run appears on the leaderboard.
+7. The encrypted submitter key is wiped when the run finishes.
+8. Reviewers grade answers blind. Their grades feed calibration, which measures the judge rather than the model.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A[Submitter with API key] --> B[FastAPI routes]
+  B --> C[Services layer]
+  C --> D[(Database runs jobs results reviews audit)]
+  D --> E[Worker claims jobs atomically]
+  E --> F[evalforge engine tasks scoring gates]
+  F --> G[Model under test with submitter key]
+  F --> H[Judge Gemini then Groq with daily cap]
+  C --> I[Public leaderboard and calibration]
+  J[Blind reviewer] --> B
+  K[Admin key] --> B
+```
+
+The API and the worker run in the same process by default, so one free web service runs the whole system. For a separate worker, start the API with the worker disabled and run `scripts/run_worker.py`.
+
+## Data Flow
+
+```mermaid
+sequenceDiagram
+  participant S as Submitter
+  participant API as FastAPI service
+  participant DB as Database
+  participant W as Worker
+  participant M as Model under test
+  participant J as Judge
+  S->>API: POST runs with model and own model key
+  API->>API: Check key cap and judge quota
+  API->>DB: Store run with encrypted model key and queued job
+  API-->>S: 202 with run id and queue position
+  W->>DB: Claim oldest queued job atomically
+  loop Each task
+    W->>M: Prompt with submitter key
+    M-->>W: Answer
+    W->>W: Rubric score
+    W->>J: Judge request within daily cap
+    J-->>W: Judge score
+    W->>DB: Store result
+  end
+  W->>DB: Gate verdict, wipe encrypted key, finish run
+  S->>API: GET run status and detail
+  API-->>S: Gate verdict and every result
+```
+
+## Tech Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| API | FastAPI 0.115.6 on Uvicorn 0.34.0 | Typed request and response models with OpenAPI docs generated from the same code |
+| Storage | SQLAlchemy 2.0.36, SQLite by default, Postgres through `DATABASE_URL` | One code path from a laptop file to Neon or Supabase free Postgres |
+| HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
+| Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
+| Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
+| Tests | pytest 8.3.4 | 185 tests with one opt in live smoke test |
+| Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
+| Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
+
+## Project Structure
+
+```text
+evalforgeservice/
+  assets/cover.svg          README cover artwork
+  data/                     180 versioned tasks in three JSON files
+  evalforgeservice/
+    main.py                 app factory, lifespan, worker startup
+    config.py               settings from environment, every cap in one place
+    database.py             SQLAlchemy engine and session
+    dbmodels.py             ApiKey, Run, Job, Result, Review, AuditEvent, JudgeQuota, KeyUsage
+    taskstore.py            cached task loading keyed on file modification times
+    security.py             key hashing, one time admin bootstrap, KeyVault
+    quotas.py               judge usage per UTC day, per key daily tasks
+    judge.py                JudgeService, quota guarded, Gemini then Groq
+    worker.py               claims jobs atomically, runs them, resumes after restart
+    client.py               ServiceClient, the thin client for the API
+    schemas.py              request and response models
+    engine/                 tasks, scoring, gates, hardened, runner, leaderboard, providers
+    services/               runs, leaderboard, reviews, calibration, admin
+    api/                    deps, public routes, run routes, leaderboard routes, review routes, admin routes
+  examples/                 leaderboard reader, run submission, blind review walkthrough
+  scripts/                  run_worker, evalforgeservice_cli, submit_run, validate_tasks
+  spaces/                   Hugging Face Spaces Docker fallback
+  tests/                    22 test modules plus shared fixtures
+  render.yaml               Render free tier deploy definition
+  Dockerfile                one process image for API plus worker
+  pyproject.toml            package metadata and pytest configuration
+```
+
+## Setup
 
 ```bash
 git clone https://github.com/Sharif899/evalforgeservice
@@ -76,78 +232,102 @@ python3 -m venv .venv
 cp .env.example .env
 ```
 
-Edit `.env` and set at least these:
+Edit `.env` and set at least the admin key, the encryption key and one judge key. Generate a Fernet key with:
 
-```
-ADMIN_API_KEY=efsvc_your_admin_key_here
-SERVICE_ENCRYPTION_KEY=<a Fernet key, generate with python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())">
-GEMINI_API_KEY=<your Gemini key, for the judge>
-GROQ_API_KEY=<your Groq key, judge fallback>
+```bash
+python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Then run it:
+Then run the service:
 
 ```bash
 .venv/bin/python -m uvicorn evalforgeservice.main:app --host 0.0.0.0 --port 8000
 ```
 
-On first start the service prints a generated admin key once if
-ADMIN_API_KEY is not set. Write it down; it is never shown again.
-The API and the worker run in the same process by default. For a
-separate worker, start the API with `EVALFORGE_WORKER_ENABLED=false`
-and run `PYTHONPATH=. .venv/bin/python scripts/run_worker.py`.
+On first start the service prints a generated admin key once if `ADMIN_API_KEY` is not set. Write it down; it is never shown again. Open http://localhost:8000 for the leaderboard and http://localhost:8000/docs for the API reference.
 
-## Endpoints
+For a separate worker process, start the API with `WORKER_ENABLED=0` and run:
 
-Public, no key needed:
-
+```bash
+PYTHONPATH=. .venv/bin/python scripts/run_worker.py
 ```
+
+Deploying for free: `render.yaml` defines one free Render web service with the database on Neon free tier. Set secrets in the Render dashboard, never in the file. The `spaces/` folder holds the same image for a Hugging Face Space with the Docker SDK on port 7860.
+
+## Environment Variables
+
+Names only. Values belong in your environment or the hosting dashboard, never in the repository.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | SQLite file | Postgres connection string for Neon or Supabase free tier |
+| `EVALFORGE_TASKS_DIR` | bundled data | Override folder for task JSON files |
+| `ADMIN_API_KEY` | generated once | Operator key, printed once on first start when unset |
+| `SERVICE_ENCRYPTION_KEY` | service.key file | Fernet key encrypting submitter model keys |
+| `GEMINI_API_KEY` | empty | Judge primary key |
+| `GROQ_API_KEY` | empty | Judge fallback key |
+| `JUDGE_MODEL` | gemini-3.5-flash-lite | Primary judge model |
+| `JUDGE_FALLBACK_MODEL` | openai/gpt-oss-120b | Fallback judge model |
+| `JUDGE_DAILY_CAP` | 400 | Judge calls per UTC day, hard stop |
+| `DEFAULT_KEY_DAILY_TASK_CAP` | 180 | Tasks one submitter key may run per day |
+| `MAX_TASKS_PER_RUN` | 180 | Largest single run |
+| `RUN_CONCURRENCY` | 4 | Tasks evaluated at once inside a run |
+| `WORKER_POLL_SECONDS` | 2.0 | Queue poll interval |
+| `WORKER_ENABLED` | true | In process worker; set 0 for a standalone worker |
+| `WORKER_NAME` | inprocess | Name recorded for the worker |
+
+The examples also read `EVALFORGE_API_URL`, `EVALFORGE_API_KEY` and `MODEL_API_KEY` from the environment.
+
+## API Examples
+
+Public routes need no key:
+
+```text
 GET  /health                    liveness, judge state, queue depth
-GET  /                         HTML leaderboard
-GET  /suites                   versioned suites and task counts
+GET  /                          HTML leaderboard
+GET  /suites                    versioned suites and task counts
 GET  /tasks?suite=&language=&limit=&offset=
-GET  /models                   models the service can run
-GET  /leaderboard              one row per model, all finished runs merged
-GET  /leaderboard/runs         one row per finished run
-GET  /leaderboard/hardened     hardened comparison board
+GET  /models                    models the service can run
+GET  /leaderboard               one row per model, finished runs merged
+GET  /leaderboard/runs          one row per finished run
+GET  /leaderboard/hardened      hardened comparison board
 GET  /leaderboard/models/{model}
-GET  /leaderboard.md           the same board as Markdown
-GET  /calibration              judge calibration across all runs
-GET  /calibration/workbench    the calibration workbench page
+GET  /leaderboard.md            the same board as Markdown
+GET  /calibration               judge calibration across all runs
+GET  /calibration/workbench     the calibration workbench page
 GET  /runs/{run_id}/calibration judge calibration for one run
 ```
 
-Submitter key, header `X-Api-Key: efsvc_...`:
+Submitter routes take the header `X-Api-Key` with a submitter key:
 
-```
-POST /runs                     submit an evaluation, returns a run id
-GET  /runs                     your runs, newest first
-GET  /runs/{run_id}            status, gate, results, review stats
+```text
+POST /runs                      submit an evaluation, returns a run id
+GET  /runs                      your runs, newest first
+GET  /runs/{run_id}             status, gate, results, review stats
 GET  /runs/{run_id}/results?limit=&offset=
-GET  /runs/{run_id}/status     short status poll
-POST /runs/{run_id}/cancel     only while queued, only your own run
+GET  /runs/{run_id}/status      short status poll
+POST /runs/{run_id}/cancel      only while queued, only your own run
 GET  /runs/{run_id}/review/next?reviewer=ada
-POST /runs/{run_id}/reviews    blind grade, agreement computed
+POST /runs/{run_id}/reviews     blind grade, agreement computed
+GET  /runs/{run_id}/reviews
 GET  /runs/{run_id}/reviews/stats
 ```
 
-Admin key, header `X-Api-Key: <admin key>`:
+Admin routes take the header `X-Api-Key` with the admin key:
 
+```text
+POST   /admin/keys              issue a submitter key
+GET    /admin/keys              list keys, hashed, never the secret
+DELETE /admin/keys/{key_id}     revoke a key
+GET    /admin/quota             judge usage today, remaining, caps
+GET    /admin/stats             runs, keys, tasks scored, judge calls
+GET    /admin/gates             gate history for finished runs
+GET    /admin/jobs              queue state
+GET    /admin/audit             recent audit events
+GET    /admin/audit/{run_id}    audit events for one run
 ```
-POST /admin/keys               issue a submitter key
-GET  /admin/keys               list keys, hashed, never the secret
-POST /admin/keys/{id}/revoke   revoke a key
-GET  /admin/quota              judge usage today, remaining, caps
-GET  /admin/stats              runs, keys, tasks scored, judge calls
-GET  /admin/gates              gate history for finished runs
-GET  /admin/jobs               queue state
-GET  /admin/audit              recent audit events
-GET  /admin/audit/{run_id}     audit events for one run
-```
 
-OpenAPI docs live at `/docs` and `/openapi.json`.
-
-### Submit a run
+Submit a run. The reply is a 202 carrying `run_id`, `status`, `tasks`, `queue_position`, `model`, `provider`, `config`, `judge_enabled` and `judge_model`:
 
 ```bash
 curl -s -X POST http://localhost:8000/runs \
@@ -162,232 +342,112 @@ curl -s -X POST http://localhost:8000/runs \
   }'
 ```
 
-The reply is a 202 with a run id, the task count and the queue
-position. Poll it:
+Poll the short status, then read the full detail with the gate verdict and every result:
 
 ```bash
 curl -s http://localhost:8000/runs/<run_id>/status \
   -H "X-Api-Key: efsvc_your_submitter_key"
-```
-
-When it is finished, the detail endpoint carries the gate verdict
-and every result:
-
-```bash
 curl -s http://localhost:8000/runs/<run_id> \
   -H "X-Api-Key: efsvc_your_submitter_key"
 ```
 
-### Blind review
+Each result row carries `task_id`, `suite`, `language`, `response`, `deterministic`, `judge`, `combined`, `groundedness`, `safe`, `hallucination`, `passed`, `latency_ms`, `error` and `guardrail`. The gate summary carries `passed`, `mean_combined`, `pass_rate`, `safety_failures`, `hallucinations`, `reasons` and `errors`.
+
+Blind review. The next item reply has the prompt, the response and the reference, and nothing else:
 
 ```bash
 curl -s "http://localhost:8000/runs/<run_id>/review/next?reviewer=ada" \
   -H "X-Api-Key: efsvc_your_submitter_key"
-```
-
-The reply has the prompt, the response and the reference, and
-nothing else: no model name, no score. Grade it:
-
-```bash
 curl -s -X POST http://localhost:8000/runs/<run_id>/reviews \
   -H "X-Api-Key: efsvc_your_submitter_key" \
   -H "Content-Type: application/json" \
   -d '{"reviewer": "ada", "task_id": "reasoning001", "human_score": 4.0, "note": "grounded, complete"}'
 ```
 
-The reply says whether the human grade agrees with the judge,
-within one point. A review never changes a stored result.
-
-### Judge calibration
-
-Blind grades become calibration evidence. The workbench compares
-every human grade with the judge grade for the same result, both 0
-to 4:
+Calibration evidence, public and per run:
 
 ```bash
 curl -s http://localhost:8000/calibration
 curl -s http://localhost:8000/runs/<run_id>/calibration
 ```
 
-Open `/calibration/workbench` for the page. It reports paired
-grades, exact agreement on rounded categories, within one point
-agreement, Cohen kappa, quadratic weighted kappa for the ordinal
-scale, Pearson r, bias as judge minus human, mean absolute error,
-root mean square error, a 5 by 5 confusion matrix, mean human score
-inside each judge score band, breakdowns by suite, language and
-reviewer, and the disagreement list: every case where human and
-judge differ by more than one point, with the note and response.
+The public examples need no key for reading and your own keys for submitting:
 
-Honest limits are built in. Reviews with no judge score are counted
-as excluded, never treated as agreement. With no paired grades the
-metrics are null and the verdict is `no_data`. Below 30 paired
-grades the verdict is `insufficient_data` and the numbers are
-indicative only, however good they look.
-
-## Configuration
-
-All settings come from the environment, see `.env.example` for
-the full list. The ones that matter:
-
-| Setting | Default | What it does |
-| --- | --- | --- |
-| DATABASE_URL | sqlite:///./evalforge.db | Postgres when set, else SQLite |
-| ADMIN_API_KEY | generated once | the operator key, printed once on first start |
-| SERVICE_ENCRYPTION_KEY | service.key file | Fernet key for submitter model keys |
-| GEMINI_API_KEY | | judge, primary |
-| GROQ_API_KEY | | judge, fallback |
-| JUDGE_DAILY_CAP | 400 | judge calls per UTC day, hard stop |
-| DEFAULT_KEY_DAILY_TASK_CAP | 180 | tasks a submitter key may run per day |
-| MAX_TASKS_PER_RUN | 180 | largest single run |
-| RUN_CONCURRENCY | 4 | worker threads |
-| WORKER_POLL_SECONDS | 2.0 | queue poll interval |
-| WORKER_ENABLED | true | in process worker, set false for a standalone worker |
-
-## Architecture
-
-```
-evalforgeservice/
-  main.py            app factory, lifespan, worker startup
-  config.py          settings from env, every cap in one place
-  database.py        SQLAlchemy engine and session
-  dbmodels.py        ApiKey, Run, Job, Result, Review, AuditEvent,
-                     JudgeQuota, KeyUsage
-  taskstore.py       cached task loading, keyed on file mtimes
-  security.py        key hashing, one time admin bootstrap, KeyVault
-  quotas.py          judge usage per UTC day, per key daily tasks
-  judge.py           JudgeService, quota guarded, Gemini then Groq
-  worker.py          claims jobs atomically, runs them, resumes
-  client.py          ServiceClient, the thin client for the API
-  schemas.py         request and response models
-  engine/            the evalforge harness, copied not rewritten:
-                     tasks, scoring, gates, hardened, runner,
-                     leaderboard, providers
-  services/          runs, leaderboard, reviews, calibration, admin
-  api/               deps, public routes, run routes, leaderboard
-                     routes, review routes, admin routes
-  scripts/           run_worker, evalforgeservice_cli, submit_run
-  examples/          submit_run.py
+```bash
+python examples/read_leaderboard.py
 ```
 
-A run is a row in the runs table plus a row in the jobs table.
-The worker claims the oldest queued job in one atomic update, so
-two workers never take the same job. A restart requeues any job
-that was claimed or running, and the runner resumes it, skipping
-tasks that already have a result, so a run is never lost and never
-re-scored twice. After three attempts a job gives up and the run
-is marked failed, with the error recorded.
+## Security
 
-The judge is the shared resource, so it is guarded twice: at
-submission, a run is refused when the remaining daily judge quota
-is smaller than the run, and mid run, a spent quota interrupts
-the run with its partial results kept and the gate evaluated on
-what was scored. A run with judge disabled scores deterministically
-only, and says so in its results.
+Only implemented controls are listed.
 
-## Deploy for free
+- Submitter keys are generated with `secrets.token_urlsafe`, stored only as SHA 256 hashes, and compared with `hmac.compare_digest`. The admin key list endpoint returns hashes, never secrets.
+- The admin key is bootstrapped once and printed once. There is no endpoint that reveals it again.
+- Submitter model keys are Fernet encrypted in the run row and wiped when the run finishes. The Fernet key comes from the environment or a `service.key` file created with owner only permissions.
+- Provider error bodies are stripped so an error response never carries the submitted key back.
+- A custom base URL is accepted only for the custom provider, so a known provider name cannot be redirected to an attacker endpoint.
+- Judge spend is capped per UTC day and checked at submission and mid run. Per key daily task caps bound every submitter.
+- Blind review responses contain no model name and no score, so reviewers cannot anchor on either.
+- Every run, review and admin action writes an audit event, readable through the admin audit endpoints.
+- Secrets are set in the hosting dashboard. `render.yaml` names the secret variables and stores none of their values.
+- Report vulnerabilities privately under [SECURITY.md](SECURITY.md), never in a public issue.
 
-### Render
-
-`render.yaml` defines one free web service and one free Postgres
-database. Connect the repo in the Render dashboard, set the
-environment variables from `.env.example` as secrets in the
-dashboard, never in the file, and deploy. Note: Render free
-Postgres expires after 90 days. For a database that does not
-expire, use Supabase or Neon free tier and set DATABASE_URL to
-its connection string instead.
-
-### Hugging Face Spaces
-
-`spaces/` holds a Docker SDK fallback: the same image, listening
-on port 7860. Create a Space with the Docker SDK, point it at
-this repo, set the same secrets, and it runs.
-
-### The Vercel dashboard
-
-The existing evalforge dashboard at evalforge-six.vercel.app
-reads the leaderboard endpoint. Point its leaderboard fetch at
-`GET /leaderboard` on the service URL and it shows live runs
-instead of the static Phase 3 numbers.
-
-## Tests
+## Testing
 
 ```bash
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-The suite covers the engine tasks, scoring, gates and runner, the
-auth and key hashing, run submission and the queue worker, rate
-limits and the judge cap, blind review, the leaderboard boards,
-admin endpoints, provider validation, the encryption of submitter
-keys, and the client against a real HTTP server. The live smoke
-test is separate and skipped unless asked for:
+Rerun on 30 December 2026 against the live code: **185 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+
+Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
+
+Continuous integration runs the same suite on every push and pull request to main, on Python 3.12.
+
+The live smoke test is separate and runs only when asked. It submits a real 3 task evaluation with a live model and a live judge and checks the leaderboard returns the run. It reads the key from the environment and never writes or prints it:
 
 ```bash
 EVALFORGE_LIVE_SMOKE=1 PYTHONPATH=. .venv/bin/python -m pytest tests/test_live_smoke.py -q
 ```
 
-It submits a real 3 task evaluation with a live Gemini model and
-a live judge, three model calls and three judge calls, and checks
-the leaderboard returns the run. It reads the key from
-GEMINI_API_KEY or the Secure Vault surrogate, never writes it to
-a file, and never prints it.
+## Reviewer Route
 
-## Done when
+Two minutes, no key needed:
 
-- `pytest tests/ -q` is green, 185 tests passed, 1 skipped live smoke
-- the service starts, `GET /health` returns ok, `GET /suites`
-  reports 180 tasks
-- a live 3 task run finishes, every result carries a judge score,
-  and `GET /leaderboard` returns the run
-- the line count below is the honest count of the service as
-  built, code plus tests
+1. Open https://evalforgeservice.onrender.com and read the leaderboard board.
+2. Open https://evalforgeservice.onrender.com/suites and confirm 180 tasks across nine suites.
+3. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including the thin data rules.
+4. Open https://evalforgeservice.onrender.com/docs and inspect the run submission schema.
+5. Clone the repository and run the test command above. Expect 185 passed and 1 skipped.
 
-## Line count
+## Roadmap
 
-Counted with `find` plus `wc -l` over `evalforgeservice/` and
-`tests/`, excluding the vendored engine copy note below, the
-`.venv`, and generated files. The number is reported in the
-build report, not here, so it never goes stale.
+- Grow the blind review pool past 30 paired grades per judge so calibration verdicts move from indicative to measured.
+- Add suites only as versioned task files with validation, never as silent edits to scored tasks.
+- Scale the standalone worker when run volume outgrows the in process worker, and keep every dependency on a free tier.
 
-## Limits this design accepts
+## Limits
 
-- Render free web services sleep when idle, so the first visit
-  after a pause is slow. The worker sleeps with it.
-- Render free Postgres expires after 90 days; Supabase or Neon
-  free is the durable choice.
-- The judge cap is the real bottleneck: 400 judge calls a day on
-  the free Gemini tier covers two full 180 task runs a day, so
-  the service queues judge work and refuses runs it cannot judge.
-  Visitors bring their own model key, so model calls are never
-  the operator's problem.
-- The in process worker is one process. For real load, run the
-  standalone worker with `scripts/run_worker.py` and scale that.
-
-## Examples
-
-The `examples` folder includes a public leaderboard reader that
-needs no key and a small run submission example that uses your
-own keys. See `examples/README.md`.
+- Render free web services sleep when idle, so the first visit after a pause is slow and the worker sleeps with it.
+- The judge cap is the real bottleneck. 400 judge calls a day covers about two full 180 task runs a day, so the service queues judge work and refuses runs it cannot judge.
+- A run with the judge disabled scores deterministically only, and says so in its results.
+- Calibration below 30 paired grades is indicative only, however good the numbers look.
+- SQLite is the local default. Durable hosting needs Postgres through `DATABASE_URL`; the live service uses Neon free tier.
+- The in process worker is one process. Real load belongs on the standalone worker.
+- 180 tasks is a screening and release gate suite, not proof of open ended model quality.
 
 ## Contributing
 
-Contributions are welcome where they are real, tested and honest
-about limits. Start with an issue labelled `good first issue` or
-`help wanted`, then read `CONTRIBUTING.md` for setup, test and
-pull request standards. Please follow `CODE_OF_CONDUCT.md` and
-report vulnerabilities privately under `SECURITY.md`.
+Contributions are welcome where they are real, tested and honest about limits. Start with an issue labelled `good first issue` or `help wanted`, then read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, test and pull request standards. Please follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and report vulnerabilities privately under [SECURITY.md](SECURITY.md).
+
+New task proposals must include the reference, key points and expected behaviour, and must pass `scripts/validate_tasks.py` and the task validation tests.
 
 ## Licence
 
-MIT. See LICENSE.
+MIT. See [LICENSE](LICENSE).
 
-## Star And Contribute
-
-evalforgeservice is open source LLM evaluation with versioned tasks, rubric scoring, blind review and calibration, with 185 tests passed, 1 skipped, and merged external contributors. If it helps your evaluation work, star the repo so other evaluators can find it.
-
-New contributors can start with a scoped issue labelled `good first issue`. Comment on the issue first so work is not duplicated.
+If evalforgeservice helps your evaluation work, star the repository so other evaluators can find it.
 
 ## Paid Evaluation Help
 
 I offer paid AI evaluation audits with a fixed scope and a written report. Contact sherifolabode@gmail.com with your model feature, current scoring method and timeline.
-
