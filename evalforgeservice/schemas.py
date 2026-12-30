@@ -408,3 +408,4 @@ class HealthResponse(BaseModel):
     judge_enabled: bool
     judge_remaining_today: int
     queued_runs: int
+    mail_configured: bool = False

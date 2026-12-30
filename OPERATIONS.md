@@ -2,11 +2,26 @@
 
 ## Email verification, reset and invitations
 
-Set `PUBLIC_BASE_URL` to the public HTTPS origin. Configure a real
-SMTP provider with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
-`SMTP_PASSWORD`, `SMTP_FROM` and `SMTP_STARTTLS`. When SMTP is not
-configured the API says `email_sent: false`; it never pretends mail
-was delivered. Verification links expire in 24 hours, password reset
+Set `PUBLIC_BASE_URL` to the public HTTPS origin
+(`https://evalforgeservice.onrender.com` in production, already in
+`render.yaml`). Production mail uses the Brevo HTTPS API: Render
+free web services block outbound SMTP ports 25, 465 and 587, so
+plain SMTP times out there even with correct credentials. Brevo
+free needs no card and no sending domain. Operator steps: create
+the free Brevo account, verify one sender address by clicking the
+confirmation link Brevo emails to it, create an API key under
+SMTP and API, leave IP blocking for API keys off, then set
+`BREVO_API_KEY` and `MAIL_FROM` (exactly the verified sender) in
+the Render dashboard only, never in chat or git. `GET /health`
+then reports `mail_configured: true` without exposing any secret.
+SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
+`SMTP_FROM`, `SMTP_STARTTLS`) remains a fallback for hosts that
+allow it; use port 2525 where the provider offers it. When no
+provider is configured the API says `email_sent: false`; it never
+pretends mail was delivered. Email proof after configuring:
+register a fresh account, receive and click the verification link,
+request and complete a password reset, sign in, submit a small
+private run and read its results. Verification links expire in 24 hours, password reset
 links in 1 hour and organisation invitations in 7 days. Tokens are
 random, stored only as SHA256 hashes, invalidated when replaced and
 single use. A password reset revokes every existing session.
@@ -79,7 +94,7 @@ entitlement tests.
 ## Security operations
 
 Rotate `SERVICE_ENCRYPTION_KEY` only with a planned re encryption
-migration for webhook secrets and in flight BYOK keys. Keep SMTP,
+migration for webhook secrets and in flight BYOK keys. Keep Brevo, SMTP,
 database, judge and encryption secrets in the host secret store.
 Review organisation audit events, failed webhook deliveries and
 auth rate limit events. Email verification does not by itself prove
