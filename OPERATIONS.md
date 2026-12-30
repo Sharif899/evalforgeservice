@@ -27,6 +27,10 @@ one is logged as `mail_failed` with `missing_message_id`, and other
 Mailjet refusals log the safe error code, redacted error text and
 related field so account or sender restrictions are diagnosable from
 Render logs without exposing keys, recipients or message bodies.
+Mail keys, sender values and SMTP credentials are stripped of
+surrounding paste whitespace at startup, so a stray space or
+newline from a dashboard paste cannot turn a correct credential
+into a provider 401. Whitespace only values count as unset.
 Email proof after configuring:
 register a fresh account, receive and click the verification link,
 request and complete a password reset, sign in, submit a small
