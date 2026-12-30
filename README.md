@@ -23,7 +23,7 @@ Verified on 30 December 2026 against the live service and this repository.
 | Dashboard | https://evalforgeservice.onrender.com/dashboard |
 | Health | Status ok, PostgreSQL connected, worker running, judge enabled, mail configured, queue empty at check time |
 | Catalogue | 190 versioned tasks across 9 suites |
-| Tests | 303 passed and 1 skipped in a fresh rerun on 30 December 2026 |
+| Tests | 307 passed and 1 skipped in a fresh rerun on 30 December 2026 |
 | Accounts | Registration, email verification, password reset, login and authenticated dashboard proved live |
 | Email sender | `support@evalforge.osogborent.com` through Mailjet |
 | Email authentication | Mailjet domain validated, SPF good, DKIM good, DMARC monitoring record published |
@@ -81,7 +81,7 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 303 passed and 1 skipped, rerun 30 December 2026 |
+| Automated tests | 307 passed and 1 skipped, rerun 30 December 2026 |
 | Evaluation tasks | 190 versioned tasks across 9 suites |
 | Languages | English 125 tasks, Yoruba 33 tasks, Nigerian Pidgin 32 tasks |
 | Python code | 13,044 lines across the service package and the test suite, counted 30 December 2026 |
@@ -199,7 +199,7 @@ Phase 3 numbers for the harness, kept as reference: Gemini 3.07 mean with 66.1 p
 - Email verification is required before run submission or extra key creation, which stops throwaway accounts draining judge quota.
 - Password reset uses a hashed single use token, expires quickly, and revokes existing sessions after a successful reset.
 - Organisations support owner, admin, member and viewer roles. Viewers cannot submit runs or mint organisation keys.
-- Invitations are accepted only by the invited email address. Direct member addition without consent is disabled.
+- Invitations are accepted only by the invited email address. Direct member addition without consent is disabled. Opening an invitation link preserves it in an httpOnly cookie, so a new invitee can register, verify email and sign in, or switch from the wrong account, and acceptance is retried automatically and selects the invited organisation. The cookie is cleared on acceptance or when the invitation is invalid or expired.
 - Removing a member revokes that member organisation keys, so access does not survive removal.
 - The dashboard shows workspace, role, usage today, API keys, score history, evaluation history, report links, comparison, team members, invitations, webhooks and beta feedback.
 - The dashboard submits private or public runs with suite, provider, model, configuration, BYOK and judge controls. It polls queued and running runs, shows gate reasons, weakest tasks and full results, cancels queued runs, and switches organisation with server side membership and role checks. Viewer role remains read only.
@@ -560,7 +560,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **303 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 30 December 2026: **307 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -637,7 +637,7 @@ Five minutes, no key needed for the public proof:
 5. Open https://evalforgeservice.onrender.com/plans and confirm billing disabled with no checkout.
 6. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including thin data rules.
 7. Open https://evalforgeservice.onrender.com/docs and inspect run submission, beta feedback, reports, comparison and webhook schemas.
-8. Clone the repository and run the test command above. Expect 303 passed and 1 skipped.
+8. Clone the repository and run the test command above. Expect 307 passed and 1 skipped.
 9. Read [BETA.md](BETA.md), [FINAL_REVIEW.md](FINAL_REVIEW.md), [COMMERCIAL.md](COMMERCIAL.md) and [OPERATIONS.md](OPERATIONS.md) for beta proof, launch decision, commercial limits and operator runbook.
 
 ## Roadmap

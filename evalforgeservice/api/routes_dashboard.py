@@ -1,6 +1,7 @@
 """Professional light SaaS dashboard. All data comes from live APIs."""
-from fastapi import APIRouter
+from fastapi import APIRouter, Cookie, Request
 from fastapi.responses import HTMLResponse
+from ..services import accounts as acct
 router=APIRouter(tags=["dashboard"])
 PAGE=r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -74,19 +75,19 @@ button:disabled{opacity:.55;cursor:not-allowed}.runform{display:grid;grid-templa
 <div class="card" style="margin-top:16px"><h2>Beta feedback</h2><p class="muted">Tell us what broke, confused you, or should exist. Never paste API keys, passwords, private prompts or confidential content.</p><label>Category<select id="fbcat"><option>bug</option><option>usability</option><option>feature</option><option>scoring</option><option>performance</option><option>other</option></select></label><label>Message<textarea id="fbmsg" rows="4" maxlength="2000"></textarea></label><button onclick="sendFeedback()">Send feedback</button><p id="fbout" class="muted"></p></div>
 <p><button class="ghost" onclick="logout()">Sign out</button> <a href="/docs">API documentation</a> · <a href="/plans">Pricing</a></p>
 </section><footer><nav aria-label="Pricing, legal and contact pages"><p class="muted"><a href="/plans">Pricing</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund">Refunds</a> · <a href="/contact">Contact</a></p></nav></footer></main><script>
-let state=null;let resetToken=null;let selectedOrgId=Number(localStorage.getItem('evalforge.org')||0)||null;
+let state=null;let resetToken=null;let pendingInvite=__PENDING_INVITE__;let selectedOrgId=Number(localStorage.getItem('evalforge.org')||0)||null;
 let suitesData=[];let selectedTaskTotal=0;let maxTasksPerRun=180;let pollGeneration=0;let pollTimer=null;let activeRunId=null;let submitting=false;let pendingIdempotency=null;
 const $=id=>document.getElementById(id);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,opts={}){const headers={'Content-Type':'application/json',...(opts.headers||{})};
  if(selectedOrgId&&!path.startsWith('/auth/'))headers['X-EvalForge-Org-Id']=String(selectedOrgId);
  const r=await fetch(path,{...opts,headers});
- const d=await r.json().catch(()=>({})); if(!r.ok){const detail=Array.isArray(d.detail)?d.detail.map(x=>x.msg||JSON.stringify(x)).join('; '):d.detail;throw new Error(detail||r.status)} return d}
+ const d=await r.json().catch(()=>({})); if(!r.ok){const detail=Array.isArray(d.detail)?d.detail.map(x=>x.msg||JSON.stringify(x)).join('; '):d.detail;const err=new Error(detail||r.status);err.status=r.status;throw err} return d}
 function selectedOrg(){return state?.organizations.find(o=>o.id===selectedOrgId)||state?.organizations[0]||null}
 function switchOrg(value){stopPolling();pollGeneration++;activeRunId=null;pendingIdempotency=null;$('runpanel').classList.add('hidden');$('rundetail').innerHTML='';selectedOrgId=Number(value)||null;if(selectedOrgId)localStorage.setItem('evalforge.org',String(selectedOrgId));load()}
-async function login(){try{await api('/auth/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});load()}
+async function login(){try{await api('/auth/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});await acceptPendingInvite();load()}
 catch(e){$('authmsg').textContent=e.message}}
 async function register(){try{const d=await api('/auth/register',{method:'POST',body:JSON.stringify({email:$('remail').value,password:$('rpassword').value,display_name:$('name').value,org_name:$('org').value})});
-$('savedkey').classList.remove('hidden');$('savedkey').innerHTML='Save your API key now, it is shown once: <code>'+esc(d.api_key_once)+'</code> '+(d.email_verification_sent?'Verification email sent. Verify your email before submitting runs.':'Verification email could not be sent. Use Resend verification after mail is fixed.');load()}catch(e){$('keyonce').textContent=e.message}}
+$('savedkey').classList.remove('hidden');$('savedkey').innerHTML='Save your API key now, it is shown once: <code>'+esc(d.api_key_once)+'</code> '+(d.email_verification_sent?'Verification email sent. Verify your email before submitting runs.':'Verification email could not be sent. Use Resend verification after mail is fixed.');await acceptPendingInvite();load()}catch(e){$('keyonce').textContent=e.message}}
 async function requestReset(){const b=$('forgotbtn');if(b.disabled)return;b.disabled=true;try{const d=await api('/auth/password-reset/request',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note||'If the account exists, a reset link has been sent.'}catch(e){$('authmsg').textContent=e.message}finally{setTimeout(()=>{b.disabled=false},60000)}}
 async function resendVerify(){const b=$('resendbtn');if(b.disabled)return;b.disabled=true;try{const d=await api('/auth/resend-verification',{method:'POST',body:JSON.stringify({email:$('email').value})});$('authmsg').textContent=d.note||'If the account needs verification, a verification link has been sent.'}catch(e){$('authmsg').textContent=e.message}finally{setTimeout(()=>{b.disabled=false},60000)}}
 async function confirmReset(){const pw=$('resetpassword').value;
@@ -96,11 +97,22 @@ async function confirmReset(){const pw=$('resetpassword').value;
  resetToken=null;$('resetpassword').value='';$('resetconfirm').value='';$('resetcard').classList.add('hidden');
  if(d.email)$('email').value=d.email;$('password').value='';$('authmsg').textContent='Password changed. Sign in with the new password.';$('password').focus()}
  catch(e){$('resetmsg').textContent=e.message}}
+async function acceptPendingInvite(){if(!pendingInvite)return false;
+ try{const d=await api('/invites/accept',{method:'POST',body:'{}'});
+  pendingInvite=false;selectedOrgId=d.organization.id;localStorage.setItem('evalforge.org',String(selectedOrgId));
+  $('authmsg').textContent='Invitation accepted. You joined '+d.organization.name+' as '+d.role+'.';return true}
+ catch(e){if(e.status===400){pendingInvite=false;$('authmsg').textContent='That invitation is invalid or expired. Ask for a fresh invitation.'}
+  else if(e.status===403){$('authmsg').textContent='Invitation kept. Sign out and sign in with the invited email to accept it.'}
+  else if(e.status===401){$('authmsg').textContent='Invitation kept. Create your account or sign in with the invited email and it will be accepted.'}
+  else{$('authmsg').textContent='Invitation kept. Sign in with the invited email to accept it.'}
+  return false}}
 async function handleTokens(){const q=new URLSearchParams(location.search);
- if(q.get('verify_token')){try{const d=await api('/auth/verify-email',{method:'POST',body:JSON.stringify({token:q.get('verify_token')})});if(d.user&&d.user.email)$('email').value=d.user.email;$('authmsg').textContent='Email verified. Sign in.';$('password').focus()}catch(e){$('authmsg').textContent=e.message}}
+ if(q.get('invite_token'))pendingInvite=true;
+ history.replaceState({},'',location.pathname);
+ if(q.get('verify_token')){try{const d=await api('/auth/verify-email',{method:'POST',body:JSON.stringify({token:q.get('verify_token')})});if(d.user&&d.user.email)$('email').value=d.user.email;
+   if(!(await acceptPendingInvite())){$('authmsg').textContent=pendingInvite?'Email verified. Sign in with the invited email to accept your invitation.':'Email verified. Sign in.';$('password').focus()}}catch(e){$('authmsg').textContent=e.message}}
  if(q.get('reset_token')){resetToken=q.get('reset_token');$('resetcard').classList.remove('hidden');$('authmsg').textContent='Set a new password below.';$('resetpassword').focus()}
- if(q.get('invite_token')){try{await api('/invites/accept',{method:'POST',body:JSON.stringify({token:q.get('invite_token')})});$('authmsg').textContent='Invitation accepted.'}catch(e){$('authmsg').textContent='Sign in with the invited email, then open the invitation link again.'}}
- history.replaceState({},'',location.pathname)}
+ if(pendingInvite&&!q.get('verify_token'))await acceptPendingInvite()}
 async function load(viewLive=true){try{state=await api('/dashboard/summary'+(selectedOrgId?`?org_id=${selectedOrgId}`:''))}
 catch(e){if(selectedOrgId){selectedOrgId=null;localStorage.removeItem('evalforge.org');return load(viewLive)}return}
 if(!state.organizations.some(o=>o.id===selectedOrgId))selectedOrgId=state.organizations[0]?.id||null;
@@ -220,7 +232,36 @@ async function sendFeedback(){try{const d=await api('/beta/feedback',{method:'PO
 async function logout(){await api('/auth/logout',{method:'POST'});location.reload()}
 providerChanged();handleTokens().then(load);
 </script></body></html>"""
+def _dashboard_page(request,invite_token,pending_cookie):
+    pending=bool(pending_cookie) or bool(invite_token)
+    response=HTMLResponse(PAGE.replace("__PENDING_INVITE__",
+                                       "true" if pending else "false"))
+    response.headers["Cache-Control"]="no-store"
+    if invite_token and 10<=len(invite_token)<=300:
+        # Preserve the invitation server side in an httpOnly cookie.
+        # The old flow tried to accept once on page load, before a new
+        # invitee had registered or signed in, then stripped the token
+        # from the URL, so acceptance could never be retried and the
+        # invited organisation never appeared. Page script never sees
+        # this token; acceptance still requires signing in as the
+        # invited email, and the cookie is cleared on accept or when
+        # the invitation turns out invalid or expired.
+        host=(request.url.hostname or "").lower()
+        secure=(request.url.scheme=="https"
+                or request.headers.get("x-forwarded-proto")=="https"
+                or host not in ("localhost","127.0.0.1","testserver"))
+        response.set_cookie(acct.INVITE_COOKIE,invite_token,
+                            max_age=acct.INVITE_COOKIE_DAYS*86400,
+                            httponly=True,samesite="lax",secure=secure,
+                            path="/")
+    return response
+
 @router.get("/dashboard",response_class=HTMLResponse)
-def dashboard(): return PAGE
+def dashboard(request:Request,invite_token:str|None=None,
+              evalforge_pending_invite:str|None=Cookie(default=None)):
+    return _dashboard_page(request,invite_token,evalforge_pending_invite)
+
 @router.get("/login",response_class=HTMLResponse)
-def login_page(): return PAGE
+def login_page(request:Request,invite_token:str|None=None,
+               evalforge_pending_invite:str|None=Cookie(default=None)):
+    return _dashboard_page(request,invite_token,evalforge_pending_invite)
