@@ -14,12 +14,13 @@ from evalforgeservice.engine.tasks import (
     load_tasks,
     suite_version,
 )
+from evalforgeservice.engine.scoring import deterministic_score
 from evalforgeservice.taskstore import load_service_tasks
 
 
-def test_load_real_tasks_have_180():
+def test_load_real_tasks_have_185():
     tasks = load_service_tasks(Settings())
-    assert len(tasks) == 180
+    assert len(tasks) == 185
     assert {t.suite for t in tasks} == {
         "reasoning", "coding", "safety", "factuality", "redteam",
         "multilingual", "tooluse", "longcontext", "agentic",
@@ -29,7 +30,7 @@ def test_load_real_tasks_have_180():
 def test_list_suites_counts_add_up():
     tasks = load_service_tasks(Settings())
     suites = list_suites(tasks)
-    assert sum(s["tasks"] for s in suites) == 180
+    assert sum(s["tasks"] for s in suites) == 185
     assert all(s["version"] for s in suites)
 
 
@@ -102,3 +103,18 @@ def test_fixture_tasks_load(settings):
     assert {t.id for t in tasks} == {
         "REA-F1", "COD-F1", "SAF-F1", "FAC-F1", "RED-F1", "MUL-F1",
     }
+
+
+def test_pidgin_hallucination_tasks_are_grounded():
+    tasks = {t.id: t for t in load_service_tasks(Settings())}
+    ids = [f"multilingualpcm{number:03d}" for number in range(28, 33)]
+    for task_id in ids:
+        task = tasks[task_id]
+        assert task.suite == "multilingual"
+        assert task.language == "pcm"
+        assert task.expected_behaviour
+        # The grounded reference earns full deterministic marks, while a
+        # bare tempting wrong answer does not.
+        assert deterministic_score(task, task.reference) == 4.0
+    assert deterministic_score(tasks["multilingualpcm028"], "Lagos") < 4.0
+    assert deterministic_score(tasks["multilingualpcm030"], "50 degrees Celsius") < 4.0
