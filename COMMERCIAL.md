@@ -21,7 +21,7 @@ worker with job records, BYOK model keys Fernet encrypted and wiped
 after the run, blind review and calibration endpoints, public
 leaderboard, audit endpoints. Live health on 30 December 2026:
 status ok, Postgres, worker running, judge enabled. Test count rerun
-30 December 2026 after the private run slice: 214 passed, 1 skipped.
+30 December 2026 after the private run slice: 218 passed, 1 skipped.
 
 ## Relationship between the repositories
 
