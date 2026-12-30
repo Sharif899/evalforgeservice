@@ -21,7 +21,13 @@ SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
 `SMTP_FROM`, `SMTP_STARTTLS`) remains a fallback for hosts that
 allow it; use port 2525 where the provider offers it. When no
 provider is configured the API says `email_sent: false`; it never
-pretends mail was delivered. Email proof after configuring:
+pretends mail was delivered. Mailjet success also requires a real
+message identifier in the response. A sandbox style success without
+one is logged as `mail_failed` with `missing_message_id`, and other
+Mailjet refusals log the safe error code, redacted error text and
+related field so account or sender restrictions are diagnosable from
+Render logs without exposing keys, recipients or message bodies.
+Email proof after configuring:
 register a fresh account, receive and click the verification link,
 request and complete a password reset, sign in, submit a small
 private run and read its results. Verification links expire in 24 hours, password reset

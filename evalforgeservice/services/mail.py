@@ -10,14 +10,18 @@ that allow it (use port 2525 where the provider offers it).
 
 No provider is simulated. When nothing is configured, send_email
 returns False and callers state delivery is not configured. API
-keys, tokens and message bodies are never logged; only the provider
-name and HTTP status are recorded.
+keys, tokens, recipients and message bodies are never logged. Mailjet
+success requires a per message success status plus a real message
+identifier, so a sandbox style success with no identifier is reported
+as failure instead of silently pretending mail was queued. Safe
+provider error codes and redacted error text are logged for diagnosis.
 """
 from __future__ import annotations
 
 import base64
 import json
 import logging
+import re
 import smtplib
 import ssl
 import urllib.error
@@ -50,12 +54,66 @@ def brevo_payload(settings, to, subject, body):
 def mailjet_payload(settings, to, subject, body):
     name, address = _sender_parts(settings.mail_from_address(),
                                   settings.mail_from_name)
-    return {"Messages": [{
-        "From": {"Email": address, "Name": name},
-        "To": [{"Email": to}],
-        "Subject": subject,
-        "TextPart": body,
-    }]}
+    return {
+        "SandboxMode": False,
+        "AdvanceErrorHandling": True,
+        "Messages": [{
+            "From": {"Email": address, "Name": name},
+            "To": [{"Email": to}],
+            "Subject": subject,
+            "TextPart": body,
+        }],
+    }
+
+
+def _safe_mailjet_error_text(value):
+    text = str(value or "")[:300]
+    return re.sub(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+                  "[email]", text)
+
+
+def _mailjet_error_fields(payload, message):
+    errors = []
+    if isinstance(message, dict):
+        errors.extend(message.get("Errors") or [])
+    if isinstance(payload, dict) and payload.get("ErrorCode"):
+        errors.append(payload)
+    fields = {}
+    for error in errors:
+        if not isinstance(error, dict):
+            continue
+        if error.get("ErrorCode") and "mail_error_code" not in fields:
+            fields["mail_error_code"] = str(error["ErrorCode"])[:80]
+        if error.get("ErrorMessage") and "mail_error_message" not in fields:
+            fields["mail_error_message"] = _safe_mailjet_error_text(
+                error["ErrorMessage"])
+        related = error.get("ErrorRelatedTo")
+        if related and "mail_error_related" not in fields:
+            if isinstance(related, list):
+                related = ",".join(str(item) for item in related)
+            fields["mail_error_related"] = _safe_mailjet_error_text(related)[:160]
+        if len(fields) == 3:
+            break
+    return fields
+
+
+def _mailjet_recipient_ids(message):
+    ids = {}
+    recipients = message.get("To") if isinstance(message, dict) else None
+    if not isinstance(recipients, list):
+        return ids
+    for recipient in recipients:
+        if not isinstance(recipient, dict):
+            continue
+        message_id = str(recipient.get("MessageID") or "").strip()
+        message_uuid = str(recipient.get("MessageUUID") or "").strip()
+        if message_id and message_id != "0":
+            ids["message_id"] = message_id[:80]
+        if message_uuid:
+            ids["message_uuid"] = message_uuid[:80]
+        if ids:
+            break
+    return ids
 
 
 def _send_mailjet(settings, to, subject, body):
@@ -75,22 +133,41 @@ def _send_mailjet(settings, to, subject, body):
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
             status = response.status
-            payload = json.loads(response.read().decode() or "{}")
+            payload = json.loads(response.read(65536).decode() or "{}")
     except urllib.error.HTTPError as exc:
         status = exc.code
-        payload = {}
+        try:
+            payload = json.loads(exc.read(65536).decode() or "{}")
+        except Exception:
+            payload = {}
     except Exception:
         log.exception("mail_failed", extra={"event": "mail_failed",
                                             "provider": "mailjet"})
         return False
-    messages = payload.get("Messages") or []
-    if status == 200 and messages and messages[0].get("Status") == "success":
+    if not isinstance(payload, dict):
+        payload = {}
+    messages = payload.get("Messages")
+    message = messages[0] if isinstance(messages, list) and messages else {}
+    if not isinstance(message, dict):
+        message = {}
+    mailjet_status = str(message.get("Status") or "")[:40]
+    recipient_ids = _mailjet_recipient_ids(message)
+    if status == 200 and mailjet_status == "success" and recipient_ids:
         log.info("mail_sent", extra={"event": "mail_sent",
-                                     "provider": "mailjet"})
+                                     "provider": "mailjet",
+                                     "status": status,
+                                     "mailjet_status": mailjet_status,
+                                     **recipient_ids})
         return True
-    log.warning("mail_failed", extra={"event": "mail_failed",
-                                      "provider": "mailjet",
-                                      "status": status})
+    extra = {"event": "mail_failed", "provider": "mailjet",
+             "status": status, "mailjet_status": mailjet_status,
+             **_mailjet_error_fields(payload, message)}
+    if status == 200 and mailjet_status == "success" and not recipient_ids:
+        extra["mail_error_code"] = "missing_message_id"
+        extra["mail_error_message"] = (
+            "Mailjet reported success without a message identifier; "
+            "treating it as not queued")
+    log.warning("mail_failed", extra=extra)
     return False
 
 
