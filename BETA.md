@@ -1,6 +1,6 @@
 # EvalForge Limited Beta
 
-Status on 30 December 2026: prepared for a controlled beta of 5 to 10
+Status on 31 December 2026: prepared for a controlled beta of 5 to 10
 genuine external users. Nobody has been invited by this document.
 Invitations, publication and any paid offer need Sherif approval first.
 Paddle KYC is paused, billing is disabled, and no card is charged.
@@ -13,7 +13,7 @@ Paddle KYC is paused, billing is disabled, and no card is charged.
   `a186ad3bf56926143c8d45900ba4bc659876cd94`
 - Backup branch in both repositories: `stablebeta20261230`
 - Live service: https://evalforgeservice.onrender.com
-- Catalogue in the 300 task quality phase: 300 tasks across 9 suites, with a maximum of 180 tasks in one run. This phase is merged before deployment, so the live catalogue changes only after the next approved deploy.
+- Catalogue in the 500 task quality phase: 500 tasks across 9 suites, with a maximum of 180 tasks in one run. Full catalogue coverage needs at least three runs. The 400 judge call daily cap means a fully judged catalogue needs at least two UTC days.
 - Runs are private by default. Public leaderboard entry is opt in.
 
 Do not force push or rewrite the backup branch. Beta fixes go through
