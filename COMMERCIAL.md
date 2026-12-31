@@ -9,7 +9,7 @@ certification, or accuracy that has not been measured.
 
 ## What exists and works
 
-Core engine: versioned task suites (500 tasks), deterministic rubric
+Core engine: versioned task suites (300 live tasks; 500 in repository pending deployment verification), deterministic rubric
 plus LLM judge scoring, release gates, hardened safety layer, blind
 human review records, SQLite store with audit log, CLI, leaderboard,
 live baseline results from real model runs. Final Core test count is recorded in the final review handoff.
