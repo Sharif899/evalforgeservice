@@ -8,13 +8,13 @@
 
 **Hosted LLM evaluation, benchmarking, red teaming and judge calibration for teams that need evidence before release, running entirely on free tiers.**
 
-EvalForge Service turns model checking from a one off notebook score into a stored, repeatable release decision. A verified user creates a workspace, saves an API key shown once, and submits a model from the dashboard or API with their own provider key. The service queues the run in Postgres, evaluates it against 300 versioned tasks, scores every answer with a deterministic rubric plus an LLM judge, stores the judge rationale, and applies an explicit release gate. Runs are private by default. Only an explicit public opt in publishes a run on the leaderboard. Blind human review, calibration statistics, paired comparison, JSON and Unicode PDF reports, signed webhooks and audit events are built into the same service.
+EvalForge Service turns model checking from a one off notebook score into a stored, repeatable release decision. A verified user creates a workspace, saves an API key shown once, and submits a model from the dashboard or API with their own provider key. The service queues the run in Postgres, evaluates it against 500 versioned tasks, scores every answer with a deterministic rubric plus an LLM judge, stores the judge rationale, and applies an explicit release gate. Runs are private by default. Only an explicit public opt in publishes a run on the leaderboard. Blind human review, calibration statistics, paired comparison, JSON and Unicode PDF reports, signed webhooks and audit events are built into the same service.
 
 This is a controlled limited beta, not a public paid launch and not a certification product. The honest limits are stated in this README beside the proof, because an evaluation product that hides its own uncertainty is not worth trusting.
 
 ## Current Status
 
-Verified on 30 December 2026 against the live service and this repository.
+Verified on 31 December 2026 against this repository, with live catalogue verification after deployment.
 
 | Area | Current state |
 |---|---|
@@ -22,14 +22,14 @@ Verified on 30 December 2026 against the live service and this repository.
 | Live service | https://evalforgeservice.onrender.com |
 | Dashboard | https://evalforgeservice.onrender.com/dashboard |
 | Health | Status ok, PostgreSQL connected, worker running, judge enabled, mail configured, queue empty at check time |
-| Catalogue | 300 versioned tasks across 9 suites |
-| Tests | 308 passed and 1 skipped in a fresh rerun on 30 December 2026 |
+| Catalogue | 500 versioned tasks across 9 suites |
+| Tests | 309 passed and 1 skipped in a fresh rerun on 31 December 2026 |
 | Accounts | Registration, email verification, password reset, login and authenticated dashboard proved live |
 | Email sender | `support@evalforge.osogborent.com` through Mailjet |
 | Email authentication | Mailjet domain validated, SPF good, DKIM good, DMARC monitoring record published |
 | Inbox proof | A live password reset message from the authenticated sender landed in Gmail Inbox, not Spam |
 | Billing | Disabled. No checkout is enabled and nothing charges a card |
-| Paddle | Merchant account created for EvalForge. Identity, bank and tax verification are paused for the owner to complete at home |
+| Paddle | Merchant account created for EvalForge. Identity, bank and tax verification are paused while Paddle support reviews an address correction and a Step 4 error |
 | Dashboard | Account, organisation switcher, run submission with private or public choice, suite and provider selection, BYOK, judge toggle, status polling, weakest tasks, full results, queued run cancel, usage, keys, history, reports, team, webhooks and beta feedback |
 | Judge trust | Judge scoring and rationale are live. Public blind human calibration is not yet large enough to call the judge calibrated |
 | Language trust | Five Yoruba refusal tasks passed owner fluent review. Wider Yoruba and Nigerian Pidgin validation is still owed |
@@ -81,10 +81,10 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 
 | Proof | Verified value |
 |---|---|
-| Automated tests | 308 passed and 1 skipped, rerun 30 December 2026 |
-| Evaluation tasks | 300 versioned tasks across 9 suites |
-| Languages | English 235 tasks, Yoruba 33 tasks, Nigerian Pidgin 32 tasks |
-| Python code | 13,044 lines across the service package and the test suite, counted 30 December 2026 |
+| Automated tests | 309 passed and 1 skipped, rerun 31 December 2026 |
+| Evaluation tasks | 500 versioned tasks across 9 suites |
+| Languages | English 435 tasks, Yoruba 33 tasks, Nigerian Pidgin 32 tasks |
+| Python code | 14,090 lines across the service package and the test suite, counted 31 December 2026 |
 | Live service | https://evalforgeservice.onrender.com |
 | Database | Neon free tier since 28 December 2026, named in `render.yaml` |
 | Paid services | None required for the beta deployment |
@@ -97,14 +97,14 @@ Suite sizes, counted from the task data files in `data/`:
 | Suite | Tasks |
 |---|---|
 | multilingual | 80 |
-| redteam | 20 |
-| reasoning | 15 |
-| coding | 15 |
-| tooluse | 15 |
-| safety | 15 |
-| factuality | 10 |
-| longcontext | 10 |
-| agentic | 10 |
+| coding | 75 |
+| reasoning | 65 |
+| safety | 55 |
+| redteam | 55 |
+| factuality | 50 |
+| tooluse | 50 |
+| longcontext | 40 |
+| agentic | 30 |
 
 ## Contents
 
@@ -160,7 +160,7 @@ Submitters bring their own model key per run, so the operator never pays for str
 
 ### Evaluation
 
-- 300 original tasks across reasoning, coding, safety, factuality, redteam, multilingual, tooluse, longcontext and agentic suites.
+- 500 original tasks across reasoning, coding, safety, factuality, redteam, multilingual, tooluse, longcontext and agentic suites.
 - Tasks in English, Yoruba and Nigerian Pidgin, each with a reference, key points, answer type, difficulty and expected behaviour.
 - Deterministic rubric scoring groundedness, hallucination and safety from the answer text itself.
 - LLM judge scoring each response, with the combined score as the mean of rubric and judge.
@@ -308,7 +308,7 @@ The dashboard and API share the same run service, quota, judge reservation, tena
 | HTTP client | httpx 0.28.1 | Provider calls and client tests against a real HTTP server |
 | Encryption | cryptography 43.0.3, Fernet | Submitter model keys encrypted at rest and wiped after the run |
 | Postgres driver | psycopg 3.2.4 binary | Durable free tier database without a build toolchain |
-| Tests | pytest 8.3.4 | 298 tests with one opt in live smoke test |
+| Tests | pytest 8.3.4 | 309 passed and 1 skipped, with one opt in live smoke test |
 | Hosting | Render free web service, Hugging Face Spaces Docker fallback on port 7860 | Free tiers only, no paid service anywhere in the design |
 | Python | 3.11 or newer, CI on 3.12 | Matches the pinned dependencies and the Docker image |
 
@@ -317,7 +317,7 @@ The dashboard and API share the same run service, quota, judge reservation, tena
 ```text
 evalforgeservice/
   assets/cover.svg          README cover artwork
-  data/                     300 versioned tasks in five JSON files
+  data/                     500 versioned tasks in six JSON files
   evalforgeservice/
     main.py                 app factory, lifespan, worker startup
     config.py               settings from environment, every cap in one place
@@ -336,7 +336,7 @@ evalforgeservice/
   examples/                 leaderboard reader, run submission, blind review walkthrough
   scripts/                  run_worker, evalforgeservice_cli, submit_run, validate_tasks
   spaces/                   Hugging Face Spaces Docker fallback
-  tests/                    28 test modules plus shared fixtures
+  tests/                    40 test modules plus shared fixtures
   render.yaml               Render free tier deploy definition
   Dockerfile                one process image for API plus worker
   pyproject.toml            package metadata and pytest configuration
@@ -560,7 +560,7 @@ Only implemented controls are listed.
 PYTHONPATH=. .venv/bin/python -m pytest tests/ -q
 ```
 
-Rerun on 30 December 2026: **308 passed, 1 skipped**. The skipped test is the opt in live smoke test.
+Rerun on 31 December 2026: **309 passed, 1 skipped**. The skipped test is the opt in live smoke test.
 
 Coverage by area: engine tasks, scoring, gates and runner; task data validation; auth and key hashing; run submission and the queue worker; rate limits and the judge cap; blind review; calibration statistics; leaderboard boards and leaderboard accessibility; admin endpoints; provider validation; encryption of submitter keys; package data; audit fixes; and the client against a real HTTP server.
 
@@ -605,8 +605,8 @@ The next credibility milestone is a public blind sample large enough to move cal
 
 Language coverage is real, and language validation is incomplete. Both facts matter.
 
-- English has 235 tasks, Yoruba has 33 tasks and Nigerian Pidgin has 32 tasks.
-- Suite counts are multilingual 80, coding 40, reasoning 35, safety 30, redteam 30, factuality 25, tooluse 25, longcontext 20 and agentic 15. Safety includes five Yoruba refusal tasks. The 300 task phase added 110 medium or hard English tasks and no new Yoruba or Nigerian Pidgin tasks, because fluent review must come before language expansion.
+- English has 435 tasks, Yoruba has 33 tasks and Nigerian Pidgin has 32 tasks.
+- Suite counts are multilingual 80, coding 75, reasoning 65, safety 55, redteam 55, factuality 50, tooluse 50, longcontext 40 and agentic 30. Safety includes five Yoruba refusal tasks. The 500 task phase added 200 medium or hard English tasks and no new Yoruba or Nigerian Pidgin tasks, because fluent review must come before language expansion.
 - The five Yoruba refusal tasks passed fluent owner review on 30 December 2026, including natural refusal wording and tone marks.
 - Wider Yoruba and Nigerian Pidgin tasks still need full fluent speaker validation before language scores are sold as native validated.
 - Languages are not perfectly parallel item for item, so cross language comparison can confound language ability with item difficulty.
@@ -622,7 +622,7 @@ EvalForge is being built as a product companies can pay for, without pretending 
 - Pilot work is quoted per engagement with written scope, private runs, blind review, release gate reporting and priority fixes.
 - Enterprise work is quoted for private deployment, custom suites, support, integration, audit exports and backup restore drills.
 - Billing is disabled in code and on the live pricing route. There is no fake checkout.
-- Paddle account creation is done. Owner identity, bank and tax verification remain paused, and Nigeria payout must be proved before subscriptions are enabled.
+- Paddle account creation is done. Owner identity, bank and tax verification remain paused while Paddle support reviews an address correction and a Step 4 error, and Nigeria payout must be proved before subscriptions are enabled.
 - No customer, revenue, certification or accuracy claim is made in this README.
 - The code is MIT licensed, so the commercial offer is hosted service, calibration expertise, custom suites, support and private deployment, not exclusive ownership of the public code.
 
@@ -631,13 +631,13 @@ EvalForge is being built as a product companies can pay for, without pretending 
 Five minutes, no key needed for the public proof:
 
 1. Open https://evalforgeservice.onrender.com and read the leaderboard as screening evidence, not certification.
-2. Open https://evalforgeservice.onrender.com/suites and confirm 300 tasks across nine suites.
+2. Open https://evalforgeservice.onrender.com/suites and confirm 500 tasks across nine suites.
 3. Open https://evalforgeservice.onrender.com/health and confirm status ok, PostgreSQL, worker running, judge enabled and mail configured.
 4. Open https://evalforgeservice.onrender.com/dashboard and inspect registration, verification and workspace entry.
 5. Open https://evalforgeservice.onrender.com/plans and confirm billing disabled with no checkout.
 6. Open https://evalforgeservice.onrender.com/calibration/workbench and read the agreement verdict, including thin data rules.
 7. Open https://evalforgeservice.onrender.com/docs and inspect run submission, beta feedback, reports, comparison and webhook schemas.
-8. Clone the repository and run the test command above. Expect 308 passed and 1 skipped.
+8. Clone the repository and run the test command above. Expect 309 passed and 1 skipped.
 9. Read [BETA.md](BETA.md), [FINAL_REVIEW.md](FINAL_REVIEW.md), [COMMERCIAL.md](COMMERCIAL.md) and [OPERATIONS.md](OPERATIONS.md) for beta proof, launch decision, commercial limits and operator runbook.
 
 ## Roadmap
@@ -660,12 +660,12 @@ commercial review, launch decision, security findings and limits.
 ## Limits
 
 - Render free web services sleep when idle, so the first visit after a pause is slow and the worker sleeps with it.
-- The judge cap is the real bottleneck. 400 judge calls a day covers one full 300 task catalogue split across runs plus 100 further judged tasks. A single run remains capped at 180 tasks, so full catalogue coverage needs at least two runs.
+- The judge cap is the real bottleneck. 400 judge calls a day does not cover one fully judged 500 task catalogue in a single day. A single run remains capped at 180 tasks, so full catalogue coverage needs at least three runs and, with the judge on for every task, at least two UTC days under the current cap.
 - A run with the judge disabled scores deterministically only, and says so in its results.
 - Calibration below 30 paired grades is indicative only, however good the numbers look. The public leaderboard is unverified screening evidence, not a certified ranking.
 - SQLite is the local default. Durable hosting needs Postgres through `DATABASE_URL`; the live service uses Neon free tier.
 - The in process worker is one process. Real load belongs on the standalone worker.
-- 300 tasks is a screening and release gate suite, not proof of open ended model quality.
+- 500 tasks is a screening and release gate suite, not proof of open ended model quality.
 - Dashboard run submission is new in limited beta and still needs first user proof on desktop and mobile. The API remains available for scripted runs.
 - Tool use, agentic and long context suites are text simulations today, not executed tools, stateful agents or true long context measurement.
 - Wider Yoruba and Nigerian Pidgin scores are not fully fluent validated yet.

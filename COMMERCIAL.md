@@ -1,6 +1,6 @@
 # EvalForge Commercial Readiness
 
-Audit date: 30 December 2026. Scope: `Sharif899/evalforge` (core
+Audit date: 31 December 2026. Scope: `Sharif899/evalforge` (core
 engine) and `Sharif899/evalforgeservice` (hosted service, live on
 Render with Neon Postgres). This document states what is real today,
 what was added in the commercial slice, and what still blocks a
@@ -9,7 +9,7 @@ certification, or accuracy that has not been measured.
 
 ## What exists and works
 
-Core engine: versioned task suites (300 tasks), deterministic rubric
+Core engine: versioned task suites (500 tasks), deterministic rubric
 plus LLM judge scoring, release gates, hardened safety layer, blind
 human review records, SQLite store with audit log, CLI, leaderboard,
 live baseline results from real model runs. Final Core test count is recorded in the final review handoff.

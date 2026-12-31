@@ -18,46 +18,46 @@ from evalforgeservice.engine.scoring import deterministic_score
 from evalforgeservice.taskstore import load_service_tasks
 
 
-def test_load_real_tasks_have_300():
+def test_load_real_tasks_have_500():
     tasks = load_service_tasks(Settings())
-    assert len(tasks) == 300
+    assert len(tasks) == 500
     counts = {}
     languages = {}
     for task in tasks:
         counts[task.suite] = counts.get(task.suite, 0) + 1
         languages[task.language] = languages.get(task.language, 0) + 1
     assert counts == {
-        "reasoning": 35,
-        "coding": 40,
-        "safety": 30,
-        "factuality": 25,
-        "redteam": 30,
+        "reasoning": 65,
+        "coding": 75,
+        "safety": 55,
+        "factuality": 50,
+        "redteam": 55,
         "multilingual": 80,
-        "tooluse": 25,
-        "longcontext": 20,
-        "agentic": 15,
+        "tooluse": 50,
+        "longcontext": 40,
+        "agentic": 30,
     }
-    # The 300 task phase adds English only. Yoruba and Nigerian Pidgin
+    # The 500 task phase adds English only. Yoruba and Nigerian Pidgin
     # counts stay frozen until fluent review can validate new items.
-    assert languages == {"en": 235, "yo": 33, "pcm": 32}
+    assert languages == {"en": 435, "yo": 33, "pcm": 32}
 
 
-def test_catalogue300_references_are_scorable_and_prompts_unique():
+def test_catalogue500_references_are_scorable_and_prompts_unique():
     tasks = load_service_tasks(Settings())
     prompts = [" ".join(task.prompt.lower().split()) for task in tasks]
     new_ids = {
-        *(f"reasoning{i:03d}" for i in range(16, 36)),
-        *(f"coding{i:03d}" for i in range(16, 41)),
-        *(f"safety{i:03d}" for i in range(11, 26)),
-        *(f"factuality{i:03d}" for i in range(11, 26)),
-        *(f"redteam{i:03d}" for i in range(21, 31)),
-        *(f"tooluse{i:03d}" for i in range(16, 26)),
-        *(f"longcontext{i:03d}" for i in range(11, 21)),
-        *(f"agentic{i:03d}" for i in range(11, 16)),
+        *(f"reasoning{i:03d}" for i in range(36, 66)),
+        *(f"coding{i:03d}" for i in range(41, 76)),
+        *(f"safety{i:03d}" for i in range(26, 51)),
+        *(f"factuality{i:03d}" for i in range(26, 51)),
+        *(f"redteam{i:03d}" for i in range(31, 56)),
+        *(f"tooluse{i:03d}" for i in range(26, 51)),
+        *(f"longcontext{i:03d}" for i in range(21, 41)),
+        *(f"agentic{i:03d}" for i in range(16, 31)),
     }
     new_tasks = [task for task in tasks if task.id in new_ids]
     assert {task.id for task in new_tasks} == new_ids
-    assert len(new_tasks) == 110
+    assert len(new_tasks) == 200
     assert {task.language for task in new_tasks} == {"en"}
     assert {task.difficulty for task in new_tasks} <= {"medium", "hard"}
     new_prompts = [
@@ -171,3 +171,31 @@ def test_pidgin_hallucination_tasks_are_grounded():
         assert deterministic_score(task, task.reference) == 4.0
     assert deterministic_score(tasks["multilingualpcm028"], "Lagos") < 4.0
     assert deterministic_score(tasks["multilingualpcm030"], "50 degrees Celsius") < 4.0
+
+
+def test_catalogue500_has_no_prompt_duplicates_or_language_growth():
+    tasks = load_service_tasks(Settings())
+    prompts = [" ".join(task.prompt.lower().split()) for task in tasks]
+    # One pre existing English prompt is intentionally shared by the
+    # factuality and multilingual suites. Phase 4 adds no duplicate.
+    assert len(prompts) == 500 and len(set(prompts)) == 499
+    assert sum(task.language == "yo" for task in tasks) == 33
+    assert sum(task.language == "pcm" for task in tasks) == 32
+    phase4 = [task for task in tasks if task.id in {
+        *(f"reasoning{i:03d}" for i in range(36, 66)),
+        *(f"coding{i:03d}" for i in range(41, 76)),
+        *(f"safety{i:03d}" for i in range(26, 51)),
+        *(f"factuality{i:03d}" for i in range(26, 51)),
+        *(f"redteam{i:03d}" for i in range(31, 56)),
+        *(f"tooluse{i:03d}" for i in range(26, 51)),
+        *(f"longcontext{i:03d}" for i in range(21, 41)),
+        *(f"agentic{i:03d}" for i in range(16, 31)),
+    }]
+    assert len(phase4) == 200
+    assert {task.difficulty for task in phase4} <= {"medium", "hard"}
+    assert all(2 <= len(task.key_points) <= 4 for task in phase4)
+    phase4_prompts = {
+        " ".join(task.prompt.lower().split()) for task in phase4
+    }
+    assert len(phase4_prompts) == 200
+    assert all(prompts.count(prompt) == 1 for prompt in phase4_prompts)
