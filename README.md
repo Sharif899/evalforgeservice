@@ -8,7 +8,7 @@
 
 **Hosted LLM evaluation, benchmarking, red teaming and judge calibration for teams that need evidence before release, running entirely on free tiers.**
 
-EvalForge Service turns model checking from a one off notebook score into a stored, repeatable release decision. A verified user creates a workspace, saves an API key shown once, and submits a model from the dashboard or API with their own provider key. The service queues the run in Postgres, evaluates it against the live catalogue (300 tasks on 31 December 2026; 500 merged in repository pending live deployment verification), scores every answer with a deterministic rubric plus an LLM judge, stores the judge rationale, and applies an explicit release gate. Runs are private by default. Only an explicit public opt in publishes a run on the leaderboard. Blind human review, calibration statistics, paired comparison, JSON and Unicode PDF reports, signed webhooks and audit events are built into the same service.
+EvalForge Service turns model checking from a one off notebook score into a stored, repeatable release decision. A verified user creates a workspace, saves an API key shown once, and submits a model from the dashboard or API with their own provider key. The service queues the run in Postgres, evaluates it against the live catalogue (500 tasks across 9 suites, verified live on 2 January 2027), scores every answer with a deterministic rubric plus an LLM judge, stores the judge rationale, and applies an explicit release gate. Runs are private by default. Only an explicit public opt in publishes a run on the leaderboard. Blind human review, calibration statistics, paired comparison, JSON and Unicode PDF reports, signed webhooks and audit events are built into the same service.
 
 This is a controlled limited beta, not a public paid launch and not a certification product. The honest limits are stated in this README beside the proof, because an evaluation product that hides its own uncertainty is not worth trusting.
 
@@ -22,7 +22,7 @@ Verified on 31 December 2026 against this repository, with live catalogue verifi
 | Live service | https://evalforgeservice.onrender.com |
 | Dashboard | https://evalforgeservice.onrender.com/dashboard |
 | Health | Status ok, PostgreSQL connected, worker running, judge enabled, mail configured, queue empty at check time |
-| Catalogue | 300 live tasks across 9 suites; 500 merged in repository pending deployment verification |
+| Catalogue | 500 live tasks across 9 suites, verified live on 2 January 2027 |
 | Tests | 309 passed and 1 skipped in a fresh rerun on 31 December 2026 |
 | Accounts | Registration, email verification, password reset, login and authenticated dashboard proved live |
 | Email sender | `support@evalforge.osogborent.com` through Mailjet |
@@ -82,7 +82,7 @@ The free web service sleeps when idle, so the first visit after a pause can be s
 | Proof | Verified value |
 |---|---|
 | Automated tests | 309 passed and 1 skipped, rerun 31 December 2026 |
-| Evaluation tasks | 300 live; 500 in repository pending deployment verification |
+| Evaluation tasks | 500 live across 9 suites |
 | Languages | English 435 tasks, Yoruba 33 tasks, Nigerian Pidgin 32 tasks |
 | Python code | 14,090 lines across the service package and the test suite, counted 31 December 2026 |
 | Live service | https://evalforgeservice.onrender.com |
@@ -160,7 +160,7 @@ Submitters bring their own model key per run, so the operator never pays for str
 
 ### Evaluation
 
-- 300 live tasks (500 in repository pending deployment verification) across reasoning, coding, safety, factuality, redteam, multilingual, tooluse, longcontext and agentic suites.
+- 500 live tasks across reasoning, coding, safety, factuality, redteam, multilingual, tooluse, longcontext and agentic suites.
 - Tasks in English, Yoruba and Nigerian Pidgin, each with a reference, key points, answer type, difficulty and expected behaviour.
 - Deterministic rubric scoring groundedness, hallucination and safety from the answer text itself.
 - LLM judge scoring each response, with the combined score as the mean of rubric and judge.
@@ -631,7 +631,7 @@ EvalForge is being built as a product companies can pay for, without pretending 
 Five minutes, no key needed for the public proof:
 
 1. Open https://evalforgeservice.onrender.com and read the leaderboard as screening evidence, not certification.
-2. Open https://evalforgeservice.onrender.com/suites and confirm the live total (300 tasks on 31 December 2026) across nine suites.
+2. Open https://evalforgeservice.onrender.com/suites and confirm the live total (500 tasks, verified 2 January 2027) across nine suites.
 3. Open https://evalforgeservice.onrender.com/health and confirm status ok, PostgreSQL, worker running, judge enabled and mail configured.
 4. Open https://evalforgeservice.onrender.com/dashboard and inspect registration, verification and workspace entry.
 5. Open https://evalforgeservice.onrender.com/plans and confirm billing disabled with no checkout.
