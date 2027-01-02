@@ -11,6 +11,7 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
+    autoDeploy: true
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -50,5 +51,3 @@ services:
     # must be the validated Mailjet sender address. MAIL_REPLY_TO
     # is optional: set it to a real inbox when MAIL_FROM moves to
     # an authenticated sending subdomain with no mailbox.
-    # Render free blocks SMTP ports 25, 465 and 587, so production
-    # mail goes through the Mailjet HTTPS API, not SMTP.
